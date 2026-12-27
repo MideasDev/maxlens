@@ -1,0 +1,72 @@
+/* SPDX-FileCopyrightText: 2026 MaxLens contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+:root {
+  color-scheme: light dark;
+  --bg: #e9ecec; --stage: #dfe3e3; --surface: #f8f9f9; --raise: #ffffff; --ink: #14262b; --soft: #55696e; --line: #cbd3d4; --teal: #0f6b70; --teal-ink: #fff; --amber: #a85a10; --good: #1b7a4b; --hover: #e4eaea;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0e1a1e; --stage: #14252a; --surface: #122126; --raise: #1a2d33; --ink: #e6efef; --soft: #93a9ad; --line: #27404699; --teal: #7fe0d6; --teal-ink: #06262a; --amber: #f3a94f; --good: #7ad6a3; --hover: #1f353c; }
+}
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html, body { height: 100% }
+body { font: 14px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); display: grid; grid-template: "head head" 52px "stage panel" minmax(0, 1fr) "bar bar" auto / minmax(0, 1fr) 0; overflow: hidden }
+body.open { grid-template-columns: minmax(0, 1fr) 310px }
+button, select, input { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; border-radius: 7px }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px }
+
+header { grid-area: head; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: var(--surface); border-bottom: 1px solid var(--line); min-width: 0 }
+.brand { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font-size: 15px }
+#files { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; padding: 4px 0 }
+.file { display: flex; align-items: center; flex: none; border-radius: 8px; color: var(--soft) }
+.file .name { padding: 6px 2px 6px 11px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.file .x { width: 26px; height: 28px; opacity: .55; font-size: 16px } .file .x:hover { opacity: 1 }
+.file:hover { background: var(--hover) } .file.on { background: var(--raise); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line) } .file.bad .name { color: var(--amber) }
+
+.primary { background: var(--teal); color: var(--teal-ink); font-weight: 600; padding: 9px 18px; white-space: nowrap } .primary:hover { filter: brightness(1.08) } .primary:disabled { opacity: .45; cursor: default }
+.quiet { padding: 8px 14px; box-shadow: inset 0 0 0 1px var(--line); background: var(--raise); white-space: nowrap } .quiet:hover { background: var(--hover) } .wide { width: 100%; margin-top: 8px }
+.row { display: flex; flex-wrap: wrap; gap: 8px }
+
+#stage { grid-area: stage; position: relative; background: var(--stage); overflow: hidden }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none }
+#welcome { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; overflow: auto }
+.drop { width: min(620px, 100%); padding: clamp(28px, 6vw, 56px); border: 2px dashed color-mix(in srgb, var(--teal) 45%, transparent); border-radius: 18px; background: var(--surface) }
+.drop h1 { font-size: clamp(26px, 4.6vw, 38px); line-height: 1.12; letter-spacing: -.02em; text-wrap: balance }
+.drop p { margin: 12px 0 24px; font-size: 16px; color: var(--soft); max-width: 46ch } .drop .note { margin: 22px 0 0; font-size: 14px; color: var(--good) }
+.drop .source { margin: 6px 0 0; font-size: 13px } .source a { color: var(--soft) }
+.over .drop, .over #stage { outline: 3px solid var(--teal); outline-offset: -3px }
+
+#tools { position: absolute; left: 50%; bottom: 16px; translate: -50%; display: flex; align-items: center; gap: 2px; padding: 5px; background: var(--raise); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 4px 16px #0002; max-width: calc(100% - 20px); overflow-x: auto }
+#tools button, .node button:last-child, .find button { width: 34px; height: 32px; display: grid; place-items: center; flex: none; color: var(--soft) }
+#tools button:hover { background: var(--hover) } #tools button.on { background: var(--teal); color: var(--teal-ink) }
+#tools hr { width: 1px; height: 20px; border: 0; background: var(--line); margin: 0 5px; flex: none } #tools select { border: 0; background: transparent; padding: 6px; max-width: 128px } #tools option { background: var(--raise) } #tools input { width: 90px; accent-color: var(--teal) }
+.ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; display: block }
+#card { position: absolute; top: 14px; left: 14px; width: min(270px, calc(100% - 28px)); display: grid; gap: 4px; padding: 13px; background: var(--raise); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 4px 16px #0002; overflow-wrap: anywhere }
+#card small { color: var(--soft) } #card .warn { color: var(--amber) } #card .row { margin-top: 7px; gap: 6px } #card button { padding: 4px 10px; box-shadow: inset 0 0 0 1px var(--line) } #card button:hover { background: var(--hover) }
+#busy { position: absolute; top: 16px; left: 50%; translate: -50%; display: flex; gap: 10px; align-items: center; padding: 9px 16px; border-radius: 99px; background: var(--raise); border: 1px solid var(--line) }
+#busy i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--teal); animation: spin .8s linear infinite } @keyframes spin { to { rotate: 1turn } } @media (prefers-reduced-motion: reduce) { #busy i { animation-duration: 3s } }
+#toast { position: absolute; bottom: 72px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--bg) }
+#update { position: absolute; top: 16px; right: 16px; display: flex; gap: 12px; align-items: center; padding: 8px 8px 8px 16px; border-radius: 10px; background: var(--raise); border: 1px solid var(--line); box-shadow: 0 4px 16px #0002 } #update button { background: var(--teal); color: var(--teal-ink); font-weight: 600; padding: 6px 12px }
+#error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; padding: 24px } #error p { color: var(--soft); max-width: 48ch }
+
+#panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-left: 1px solid var(--line) }
+.tabs { display: flex; padding: 8px 10px 0; gap: 4px; border-bottom: 1px solid var(--line) } .tabs button { flex: 1; padding: 7px 4px 9px; color: var(--soft); border-radius: 0; border-bottom: 2px solid transparent } .tabs [aria-selected=true] { color: var(--ink); font-weight: 600; border-color: var(--teal) }
+#body { overflow: auto; flex: 1; padding: 6px 0 14px } #body section { padding: 12px 16px } #body section + section { border-top: 1px solid var(--line) } #body h2 { font-size: 14px; margin-bottom: 6px }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 4px 0 } .kv span { color: var(--soft); flex: none } .kv b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums } .kv select { max-width: 170px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; background: var(--raise) }
+.miss { color: var(--soft); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 0 } .fine { color: var(--good) }
+.issue { padding: 5px 0 } .issue b { font-weight: 500; display: block } .issue.bad b { color: var(--amber) } small { font-size: 12.5px; color: var(--soft); display: block }
+.find { display: flex; gap: 6px; padding: 8px 12px; position: sticky; top: -6px; background: var(--surface); z-index: 1 } .find input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--raise) }
+.node { display: flex; align-items: center; padding-right: 8px } .node .name { flex: 1; min-width: 0; text-align: left; padding: 5px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .node:hover { background: var(--hover) } .node.on { background: color-mix(in srgb, var(--teal) 20%, transparent) } .node.dim .name { opacity: .45 } .node i { color: var(--amber); font-weight: 700; font-style: normal; padding: 0 4px }
+.mat { display: flex; gap: 11px; align-items: center; padding: 6px 16px } .mat div { min-width: 0 } .mat b { font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .sw { width: 38px; height: 38px; border-radius: 8px; flex: none; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line) } .sw canvas { width: 100%; height: 100%; display: block }
+
+#bar { grid-area: bar; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--line) } .lbl { color: var(--soft); white-space: nowrap }
+#formats { display: flex; gap: 5px; flex-wrap: wrap } #formats button { padding: 6px 13px; border-radius: 99px; background: var(--hover); font-weight: 550 } #formats [aria-pressed=true] { background: var(--teal); color: var(--teal-ink) }
+#options { position: relative; margin-right: auto } #options summary { list-style: none; cursor: pointer; padding: 6px 12px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap } #options summary::-webkit-details-marker { display: none }
+.pop { position: absolute; bottom: calc(100% + 12px); left: 0; width: 280px; display: grid; gap: 10px; padding: 14px; background: var(--raise); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 8px 28px #0003; z-index: 5 } .pop label { display: flex; gap: 8px; align-items: center } .pop .sel { display: grid; gap: 4px } .pop select { padding: 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface) } .pop input { accent-color: var(--teal) }
+
+@media (max-width: 760px) {
+  body.open { grid-template: "head" 52px "stage" minmax(0, 1.25fr) "panel" minmax(0, 1fr) "bar" auto / minmax(0, 1fr) } body:not(.open) { grid-template: "head" 52px "stage" minmax(0, 1fr) "bar" auto / minmax(0, 1fr) }
+  .brand b, .lbl { display: none } #panel { border-left: 0; border-top: 1px solid var(--line) } #bar { flex-wrap: wrap; gap: 8px; padding: 10px 12px } #go { flex: 1 } #formats button { padding: 6px 10px } #tools { bottom: 10px }
+}

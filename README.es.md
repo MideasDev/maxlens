@@ -1,0 +1,81 @@
+# MaxLens
+
+[English](README.md)
+
+Visor y conversor de escenas `.max` de 3ds Max, sin 3ds Max. Un solo motor en Rust, usado por la app de Mac y por la web.
+
+| Carpeta | Qué es |
+|---|---|
+| `core/` | Motor: lee `.max`, reconstruye geometría y materiales, exporta GLB, FBX, OBJ, USDZ, STL y PLY |
+| `mac/` | App nativa (SwiftUI y SceneKit), vista previa y miniaturas del Finder |
+| `web/` | Versión web: el motor en WebAssembly, dentro del navegador |
+| `dist/` | Resultados listos para usar: `MaxLens.app` y `web/` |
+
+## Compilar
+
+App universal (Apple Silicon e Intel) en `dist/MaxLens.app`:
+
+```bash
+./mac/build.sh
+```
+
+Requisitos: [Rust](https://rustup.rs), Xcode para la app y Node 22 para la web. Antes de la primera compilación:
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin wasm32-unknown-unknown && npm --prefix web ci
+```
+
+Web estática en `dist/web` (sirve en cualquier alojamiento, no necesita servidor propio):
+
+```bash
+npm --prefix web run wasm && npm --prefix web run build
+```
+
+### Instalar la web como app
+
+En Chrome y Edge aparece el botón «Instalar app». Una vez instalada:
+
+- Funciona sin conexión: la primera visita guarda una copia completa (unos 3,5 MB).
+- En Windows, Linux, ChromeOS y Mac abre los `.max` con doble clic, tras aceptar el permiso que pide el navegador. El archivo llega solo, así que las texturas hay que añadirlas aparte.
+- Cuando se publica una versión nueva sale un aviso; nunca se recarga con una escena abierta sin que lo pidas.
+
+En Safari se instala con Archivo › Añadir al Dock, sin doble clic en archivos. Firefox de escritorio puede usar la web sin conexión, pero no siempre instalarla.
+
+Requisitos al publicar: HTTPS, y que `sw.js` e `index.html` no se guarden en caché mucho tiempo. La lista de archivos de la copia la genera `web/vite.config.js` en cada compilación.
+
+### Línea de órdenes
+
+```bash
+cd core && cargo build --release
+```
+
+El último parámetro son los metros por unidad (0.0254 = pulgadas):
+
+```bash
+core/target/release/maxlens convert escena.max salida/ glb,fbx 0.0254
+```
+
+## Qué reconstruye
+
+- Editable Mesh y Editable Poly con UV, grupos de suavizado, normales explícitas y color de vértice. FBX y OBJ conservan los polígonos originales.
+- Primitivas estándar y extendidas principales, splines, textos (con el contorno exacto guardado en el archivo, sin necesitar la fuente), booleanas.
+- Modificadores: Extrude, Lathe, Bevel, Edit Mesh, Edit Poly (parcial), Edit Spline, UVW Map, Unwrap UVW, Symmetry, Mirror, Shell, TurboSmooth, MeshSmooth, Bend, Taper, Twist, Smooth, Normal, Material, XForm, Edit Normals.
+- Materiales Standard, Physical, V-Ray, Corona, Arnold, Architectural, Arch & Design, Raytrace y Multi/Sub-Object, convertidos a PBR.
+
+## Límites conocidos
+
+- No exporta animaciones ni esqueletos: los personajes salen en su pose original.
+- No reconstruye partículas, proxies de V-Ray, referencias externas (XRef), superficies NURBS ni objetos de plugins sin malla guardada. La ficha «Fidelidad» indica qué falta en cada escena.
+- Puertas pivotantes y ventanas Awning son aproximadas; otros tipos de puertas y ventanas no se reconstruyen.
+- El archivo no declara de forma fiable su unidad. Se supone pulgadas, el valor inicial de 3ds Max, y se puede cambiar.
+- Los `.max` no llevan las texturas dentro: hay que tenerlas junto a la escena o indicar su carpeta.
+
+## Pruebas
+
+```bash
+cd core && cargo test --profile quick
+```
+
+Con `MAXDIR=carpeta` delante, además altera al azar los `.max` de esa carpeta y comprueba que nada se cuelga ni falla.
+
+Licencia GPL-3.0 o posterior. Créditos en [THIRD-PARTY.md](THIRD-PARTY.md).

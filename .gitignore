@@ -1,0 +1,7 @@
+build/
+dist/
+target/
+node_modules/
+web/.test/
+web/src/maxcore.wasm
+.DS_Store

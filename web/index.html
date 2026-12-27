@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaxLens: view and convert 3ds Max .max files</title>
+<meta name="description" content="Open 3ds Max .max scenes and convert them to GLB, FBX, OBJ, USDZ, STL or PLY. Everything happens in your browser: files are never uploaded.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' ws: blob: data:; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="./icon.png">
+<link rel="apple-touch-icon" href="./icon-square.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#f8f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#122126" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="./icon.png" alt="" width="30" height="30"><b>MaxLens</b></a>
+  <nav id="files" aria-label="Files"></nav>
+  <button id="install" class="quiet" data-t="install" hidden></button>
+  <button id="add" class="quiet" hidden></button>
+</header>
+<main id="stage">
+  <canvas id="view" hidden></canvas>
+  <section id="welcome">
+    <div class="drop">
+      <h1 data-t="title"></h1>
+      <p data-t="lead"></p>
+      <div class="row"><button id="pick" class="primary" data-t="open"></button><button id="pickDir" class="quiet" data-t="folder"></button></div>
+      <p class="note" data-t="privacy"></p>
+      <p class="source"><a href="https://github.com/Alvaroeai/maxlens" target="_blank" rel="noopener" data-t="source"></a></p>
+    </div>
+  </section>
+  <div id="tools" role="toolbar" hidden></div>
+  <div id="card" hidden></div>
+  <div id="busy" role="status" hidden><i></i><span></span></div>
+  <div id="toast" role="alert" hidden></div>
+  <div id="update" role="status" hidden><span data-t="newVersion"></span><button data-t="reload"></button></div>
+</main>
+<aside id="panel" hidden>
+  <div class="tabs" role="tablist"></div>
+  <div id="body"></div>
+</aside>
+<footer id="bar" hidden>
+  <span class="lbl" data-t="convertTo"></span>
+  <div id="formats" role="group"></div>
+  <details id="options"><summary data-t="options"></summary><div class="pop"></div></details>
+  <button id="one" class="quiet" data-t="onlyThis" hidden></button>
+  <button id="go" class="primary"></button>
+</footer>
+<input id="input" type="file" multiple hidden>
+<input id="inputDir" type="file" webkitdirectory hidden>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

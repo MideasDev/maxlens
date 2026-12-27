@@ -1,0 +1,33 @@
+[package]
+name = "maxcore"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Native reader for Autodesk 3ds Max .max scenes and exporter to GLB, FBX, OBJ, USDZ, STL, PLY and DAE"
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "maxlens"
+path = "src/bin/maxlens.rs"
+
+[dependencies]
+flate2 = "1"
+earcutr = "0.5"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tga", "tiff", "gif", "webp", "dds", "hdr"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true
+
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+opt-level = 2
+strip = false

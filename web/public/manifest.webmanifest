@@ -1,0 +1,22 @@
+{
+  "lang": "en",
+  "id": "./",
+  "name": "MaxLens",
+  "short_name": "MaxLens",
+  "description": "View and convert 3ds Max .max files without 3ds Max.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#122126",
+  "theme_color": "#122126",
+  "categories": ["graphics", "utilities", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-square.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/x-3dsmax": [".max"] }, "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }], "launch_type": "single-client" }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" }
+}
