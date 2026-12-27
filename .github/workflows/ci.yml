@@ -5,25 +5,27 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  core-and-web:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked --profile quick
+        working-directory: core
+  web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
-      - run: cargo test --locked --profile quick
-        working-directory: core
       - run: npm ci && npm run wasm && npm run build
         working-directory: web
-      - uses: actions/upload-artifact@v7
-        with:
-          name: maxlens-web
-          path: dist/web
   mac:
     runs-on: macos-latest
     steps:
