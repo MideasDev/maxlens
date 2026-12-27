@@ -40,6 +40,8 @@ It is signed ad hoc. Set `SIGN="Developer ID Application: …"` to use your own 
 npm --prefix web run wasm && npm --prefix web run build
 ```
 
+It speaks English, Spanish, Portuguese, French and German. To show it inside another page of the same site, frame it with `?embed=1&lang=es&theme=dark`.
+
 Serve it over HTTPS and avoid long caching of `sw.js` and `index.html`.
 
 **Command line:**

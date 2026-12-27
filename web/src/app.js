@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // What turns the page into an installed app: offline copy, install button and opening files from the desktop.
-export function setupApp({ accept, installButton, updateBox }) {
+export function setupApp({ accept, embedded, installButton, updateBox }) {
   // Double-clicked .max files (Chrome and Edge on Windows, Linux, macOS and ChromeOS).
   window.launchQueue?.setConsumer(async ({ files }) => {
     if (files?.length) accept(await Promise.all(files.map(h => h.getFile())))
   })
+
+  // A framed copy is a visit, not an app: it must not download everything for offline use.
+  if (embedded) return
 
   let prompt
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; installButton.hidden = false })

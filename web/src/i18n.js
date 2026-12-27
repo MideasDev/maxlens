@@ -4,7 +4,7 @@
 const es = {
   docTitle: 'MaxLens: ver y convertir archivos .max de 3ds Max', files: 'Archivos',
   title: 'Suelta aquí tu archivo .max', lead: 'Mira escenas de 3ds Max y conviértelas a GLB, FBX, OBJ, USDZ, STL o PLY. Sin 3ds Max y sin instalar nada.',
-  open: 'Abrir archivos', folder: 'Abrir carpeta con texturas', privacy: 'El archivo se lee en tu navegador. No se sube a ningún servidor.', source: 'Código abierto, licencia GPL-3.0', add: 'Añadir', install: 'Instalar app', newVersion: 'Hay una versión nueva.', reload: 'Actualizar',
+  open: 'Abrir archivos', folder: 'Abrir carpeta con texturas', privacy: 'El archivo se lee en tu navegador. No se sube a ningún servidor.', source: 'Código abierto, licencia GPL-3.0', fullWindow: 'Abrir en ventana completa', add: 'Añadir', install: 'Instalar app', newVersion: 'Hay una versión nueva.', reload: 'Actualizar',
   convertTo: 'Convertir a', options: 'Opciones', convert: 'Convertir', onlyThis: 'Solo este', convertAll: n => `Convertir ${n} archivos`, converting: 'Convirtiendo…', reading: 'Leyendo la escena…',
   scene: 'Escena', objects: 'Objetos', materials: 'Materiales', saved: 'Guardado con', before: 'Anterior a 2011', size: 'Medidas', unit: 'Unidad', triangles: 'Triángulos', polygons: 'polígonos', camlights: 'Cámaras y luces',
   textures: 'Texturas', found: 'Encontradas', addTextures: 'Añadir texturas o carpeta', fidelity: 'Fidelidad', perfect: 'Todo reconstruido', search: 'Buscar objeto', showAll: 'Mostrar todo', more: n => `y ${n} más`,
@@ -18,7 +18,7 @@ const es = {
 const en = {
   docTitle: 'MaxLens: view and convert 3ds Max .max files', files: 'Files',
   title: 'Drop your .max file here', lead: 'View 3ds Max scenes and convert them to GLB, FBX, OBJ, USDZ, STL or PLY. No 3ds Max, nothing to install.',
-  open: 'Open files', folder: 'Open folder with textures', privacy: 'The file is read inside your browser. It is never uploaded.', source: 'Open source, GPL-3.0 licence', add: 'Add', install: 'Install app', newVersion: 'A new version is ready.', reload: 'Update',
+  open: 'Open files', folder: 'Open folder with textures', privacy: 'The file is read inside your browser. It is never uploaded.', source: 'Open source, GPL-3.0 licence', fullWindow: 'Open in a full window', add: 'Add', install: 'Install app', newVersion: 'A new version is ready.', reload: 'Update',
   convertTo: 'Convert to', options: 'Options', convert: 'Convert', onlyThis: 'Only this', convertAll: n => `Convert ${n} files`, converting: 'Converting…', reading: 'Reading the scene…',
   scene: 'Scene', objects: 'Objects', materials: 'Materials', saved: 'Saved with', before: 'Before 2011', size: 'Size', unit: 'Unit', triangles: 'Triangles', polygons: 'polygons', camlights: 'Cameras and lights',
   textures: 'Textures', found: 'Found', addTextures: 'Add textures or folder', fidelity: 'Fidelity', perfect: 'Everything was rebuilt', search: 'Find object', showAll: 'Show everything', more: n => `and ${n} more`,
@@ -29,6 +29,51 @@ const en = {
   errors: { notMax: 'This is not a 3ds Max scene. OmniPage and PaperPort also use the .max extension.', damaged: 'The file is incomplete or damaged.', empty: 'The scene is empty.', nothing: 'There is no visible object to convert.', export: 'This format could not be written.', none: 'There is no .max file in what you dropped.' },
   issues: { approx: w => `${w}: rebuilt approximately`, modifier: w => `Modifier “${w}” not applied`, pose: w => `${w}: shown in its original pose`, compound: w => `${w}: only its first part is shown`, object: w => `Object type “${w}” not supported`, proxy: w => `${w}: its geometry is in another file`, xref: () => 'External reference to another .max file', boolean: () => 'Boolean not computed: showing the original part', damaged: () => 'Damaged data' },
 }
-export const lang = (navigator.language || 'en').startsWith('es') ? 'es' : 'en'
-export const t = lang === 'es' ? es : en
+const pt = {
+  docTitle: 'MaxLens: ver e converter arquivos .max do 3ds Max', files: 'Arquivos',
+  title: 'Solte aqui o seu arquivo .max', lead: 'Veja cenas do 3ds Max e converta para GLB, FBX, OBJ, USDZ, STL ou PLY. Sem o 3ds Max e sem instalar nada.',
+  open: 'Abrir arquivos', folder: 'Abrir pasta com texturas', privacy: 'O arquivo é lido no seu navegador. Nada é enviado para servidores.', source: 'Código aberto, licença GPL-3.0', fullWindow: 'Abrir em janela inteira', add: 'Adicionar', install: 'Instalar app', newVersion: 'Há uma versão nova.', reload: 'Atualizar',
+  convertTo: 'Converter para', options: 'Opções', convert: 'Converter', onlyThis: 'Só este', convertAll: n => `Converter ${n} arquivos`, converting: 'Convertendo…', reading: 'Lendo a cena…',
+  scene: 'Cena', objects: 'Objetos', materials: 'Materiais', saved: 'Salvo com', before: 'Anterior a 2011', size: 'Medidas', unit: 'Unidade', triangles: 'Triângulos', polygons: 'polígonos', camlights: 'Câmeras e luzes',
+  textures: 'Texturas', found: 'Encontradas', addTextures: 'Adicionar texturas ou pasta', fidelity: 'Fidelidade', perfect: 'Tudo reconstruído', search: 'Buscar objeto', showAll: 'Mostrar tudo', more: n => `e mais ${n}`,
+  up: 'Eixo vertical', upAuto: 'O habitual de cada formato', withTextures: 'Incluir texturas', withHidden: 'Incluir objetos ocultos', units: { in: 'Polegadas (3ds Max)', mm: 'Milímetros', cm: 'Centímetros', m: 'Metros', ft: 'Pés' },
+  look: 'Materiais e texturas', clay: 'Argila', wire: 'Aramado', normals: 'Normais', mesh: 'Ver a malha por cima', cut: 'Cortar por altura para ver o interior', frame: 'Enquadrar tudo', views: 'Ponto de vista', picture: 'Salvar imagem',
+  iso: 'Perspectiva', front: 'Frente', back: 'Trás', left: 'Esquerda', right: 'Direita', top: 'Topo', frameOne: 'Enquadrar', isolate: 'Isolar', hide: 'Ocultar', visible: 'Mostrar ou ocultar', wireColor: 'Cor do objeto', noMaterial: 'Sem material', close: 'Fechar', opacity: 'opacidade',
+  uses: { glb: 'Web, Blender, Unity, realidade aumentada', fbx: 'Maya, Cinema 4D, Unreal, Unity', obj: 'Compatível com quase tudo', usdz: 'iPhone, iPad e Visualização Rápida', stl: 'Impressão 3D, em milímetros', ply: 'Malhas com cor' },
+  errors: { notMax: 'Não é uma cena do 3ds Max. OmniPage e PaperPort também usam a extensão .max.', damaged: 'O arquivo está incompleto ou danificado.', empty: 'A cena está vazia.', nothing: 'Não há nenhum objeto visível para converter.', export: 'Não foi possível gravar este formato.', none: 'Não há nenhum arquivo .max no que você soltou.' },
+  issues: { approx: w => `${w}: reconstruído de forma aproximada`, modifier: w => `Modificador “${w}” não aplicado`, pose: w => `${w}: mostrado na pose original`, compound: w => `${w}: só a primeira peça é mostrada`, object: w => `Tipo de objeto “${w}” não compatível`, proxy: w => `${w}: a geometria está em outro arquivo`, xref: () => 'Referência externa a outro arquivo .max', boolean: () => 'Booleana não calculada: é mostrada a peça original', damaged: () => 'Dados danificados' },
+}
+const fr = {
+  docTitle: 'MaxLens : voir et convertir les fichiers .max de 3ds Max', files: 'Fichiers',
+  title: 'Déposez ici votre fichier .max', lead: 'Affichez des scènes 3ds Max et convertissez-les en GLB, FBX, OBJ, USDZ, STL ou PLY. Sans 3ds Max et sans rien installer.',
+  open: 'Ouvrir des fichiers', folder: 'Ouvrir un dossier avec textures', privacy: 'Le fichier est lu dans votre navigateur. Il n’est envoyé à aucun serveur.', source: 'Code source ouvert, licence GPL-3.0', fullWindow: 'Ouvrir en pleine fenêtre', add: 'Ajouter', install: 'Installer l’app', newVersion: 'Une nouvelle version est disponible.', reload: 'Mettre à jour',
+  convertTo: 'Convertir en', options: 'Options', convert: 'Convertir', onlyThis: 'Celui-ci seulement', convertAll: n => `Convertir ${n} fichiers`, converting: 'Conversion…', reading: 'Lecture de la scène…',
+  scene: 'Scène', objects: 'Objets', materials: 'Matériaux', saved: 'Enregistré avec', before: 'Avant 2011', size: 'Dimensions', unit: 'Unité', triangles: 'Triangles', polygons: 'polygones', camlights: 'Caméras et lumières',
+  textures: 'Textures', found: 'Trouvées', addTextures: 'Ajouter des textures ou un dossier', fidelity: 'Fidélité', perfect: 'Tout a été reconstruit', search: 'Chercher un objet', showAll: 'Tout afficher', more: n => `et ${n} de plus`,
+  up: 'Axe vertical', upAuto: 'Celui de chaque format', withTextures: 'Inclure les textures', withHidden: 'Inclure les objets masqués', units: { in: 'Pouces (3ds Max)', mm: 'Millimètres', cm: 'Centimètres', m: 'Mètres', ft: 'Pieds' },
+  look: 'Matériaux et textures', clay: 'Argile', wire: 'Filaire', normals: 'Normales', mesh: 'Superposer le maillage', cut: 'Couper en hauteur pour voir l’intérieur', frame: 'Tout cadrer', views: 'Point de vue', picture: 'Enregistrer une image',
+  iso: 'Perspective', front: 'Face', back: 'Arrière', left: 'Gauche', right: 'Droite', top: 'Dessus', frameOne: 'Cadrer', isolate: 'Isoler', hide: 'Masquer', visible: 'Afficher ou masquer', wireColor: 'Couleur de l’objet', noMaterial: 'Sans matériau', close: 'Fermer', opacity: 'opacité',
+  uses: { glb: 'Web, Blender, Unity, réalité augmentée', fbx: 'Maya, Cinema 4D, Unreal, Unity', obj: 'Compatible avec presque tout', usdz: 'iPhone, iPad et Coup d’œil', stl: 'Impression 3D, en millimètres', ply: 'Maillages colorés' },
+  errors: { notMax: 'Ce n’est pas une scène 3ds Max. OmniPage et PaperPort utilisent aussi l’extension .max.', damaged: 'Le fichier est incomplet ou endommagé.', empty: 'La scène est vide.', nothing: 'Aucun objet visible à convertir.', export: 'Impossible d’écrire ce format.', none: 'Aucun fichier .max dans ce que vous avez déposé.' },
+  issues: { approx: w => `${w} : reconstruit approximativement`, modifier: w => `Modificateur « ${w} » non appliqué`, pose: w => `${w} : affiché dans sa pose d’origine`, compound: w => `${w} : seule la première pièce est affichée`, object: w => `Type d’objet « ${w} » non pris en charge`, proxy: w => `${w} : la géométrie est dans un autre fichier`, xref: () => 'Référence externe à un autre fichier .max', boolean: () => 'Booléen non calculé : la pièce d’origine est affichée', damaged: () => 'Données endommagées' },
+}
+const de = {
+  docTitle: 'MaxLens: .max-Dateien aus 3ds Max ansehen und umwandeln', files: 'Dateien',
+  title: '.max-Datei hier ablegen', lead: 'Sehen Sie 3ds-Max-Szenen an und wandeln Sie sie in GLB, FBX, OBJ, USDZ, STL oder PLY um. Ohne 3ds Max und ohne Installation.',
+  open: 'Dateien öffnen', folder: 'Ordner mit Texturen öffnen', privacy: 'Die Datei wird in Ihrem Browser gelesen und nirgendwohin hochgeladen.', source: 'Open Source, Lizenz GPL-3.0', fullWindow: 'In eigenem Fenster öffnen', add: 'Hinzufügen', install: 'App installieren', newVersion: 'Eine neue Version ist verfügbar.', reload: 'Aktualisieren',
+  convertTo: 'Umwandeln in', options: 'Optionen', convert: 'Umwandeln', onlyThis: 'Nur diese', convertAll: n => `${n} Dateien umwandeln`, converting: 'Wird umgewandelt…', reading: 'Szene wird gelesen…',
+  scene: 'Szene', objects: 'Objekte', materials: 'Materialien', saved: 'Gespeichert mit', before: 'Vor 2011', size: 'Maße', unit: 'Einheit', triangles: 'Dreiecke', polygons: 'Polygone', camlights: 'Kameras und Lichter',
+  textures: 'Texturen', found: 'Gefunden', addTextures: 'Texturen oder Ordner hinzufügen', fidelity: 'Genauigkeit', perfect: 'Alles wurde rekonstruiert', search: 'Objekt suchen', showAll: 'Alles anzeigen', more: n => `und ${n} weitere`,
+  up: 'Hochachse', upAuto: 'Wie im Format üblich', withTextures: 'Texturen einschließen', withHidden: 'Ausgeblendete Objekte einschließen', units: { in: 'Zoll (3ds Max)', mm: 'Millimeter', cm: 'Zentimeter', m: 'Meter', ft: 'Fuß' },
+  look: 'Materialien und Texturen', clay: 'Ton', wire: 'Drahtgitter', normals: 'Normalen', mesh: 'Netz einblenden', cut: 'In der Höhe schneiden, um hineinzusehen', frame: 'Alles einpassen', views: 'Ansicht', picture: 'Bild speichern',
+  iso: 'Perspektive', front: 'Vorne', back: 'Hinten', left: 'Links', right: 'Rechts', top: 'Oben', frameOne: 'Einpassen', isolate: 'Isolieren', hide: 'Ausblenden', visible: 'Ein- oder ausblenden', wireColor: 'Objektfarbe', noMaterial: 'Kein Material', close: 'Schließen', opacity: 'Deckkraft',
+  uses: { glb: 'Web, Blender, Unity, Augmented Reality', fbx: 'Maya, Cinema 4D, Unreal, Unity', obj: 'Fast überall lesbar', usdz: 'iPhone, iPad und Übersicht', stl: '3D-Druck, in Millimetern', ply: 'Farbige Netze' },
+  errors: { notMax: 'Das ist keine 3ds-Max-Szene. Auch OmniPage und PaperPort verwenden die Endung .max.', damaged: 'Die Datei ist unvollständig oder beschädigt.', empty: 'Die Szene ist leer.', nothing: 'Es gibt kein sichtbares Objekt zum Umwandeln.', export: 'Dieses Format konnte nicht geschrieben werden.', none: 'Unter den abgelegten Dateien ist keine .max-Datei.' },
+  issues: { approx: w => `${w}: annähernd rekonstruiert`, modifier: w => `Modifikator „${w}“ nicht angewendet`, pose: w => `${w}: in der ursprünglichen Pose gezeigt`, compound: w => `${w}: nur das erste Teil wird gezeigt`, object: w => `Objekttyp „${w}“ wird nicht unterstützt`, proxy: w => `${w}: die Geometrie liegt in einer anderen Datei`, xref: () => 'Externer Verweis auf eine andere .max-Datei', boolean: () => 'Boolesche Operation nicht berechnet: Originalteil wird gezeigt', damaged: () => 'Beschädigte Daten' },
+}
+const all = { en, es, pt, fr, de }
+// ?lang= wins, for pages that embed MaxLens; otherwise the browser decides.
+const wanted = [new URLSearchParams(location.search).get('lang'), ...(navigator.languages || [navigator.language])].map(l => (l || '').slice(0, 2).toLowerCase())
+export const lang = wanted[0] in all ? wanted[0] : all[wanted[1]] ? wanted[1] : 'en'
+export const t = all[lang]
 export const num = (v, o) => new Intl.NumberFormat(lang, o).format(v)

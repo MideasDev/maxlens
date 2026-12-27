@@ -31,6 +31,8 @@ Web estática en `dist/web` (sirve en cualquier alojamiento, no necesita servido
 npm --prefix web run wasm && npm --prefix web run build
 ```
 
+Está en inglés, español, portugués, francés y alemán. Para mostrarla dentro de otra página de la misma web, ponla en un marco con `?embed=1&lang=es&theme=dark`.
+
 ### Instalar la web como app
 
 En Chrome y Edge aparece el botón «Instalar app». Una vez instalada:

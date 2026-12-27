@@ -5,9 +5,9 @@
   color-scheme: light dark;
   --bg: #e9ecec; --stage: #dfe3e3; --surface: #f8f9f9; --raise: #ffffff; --ink: #14262b; --soft: #55696e; --line: #cbd3d4; --teal: #0f6b70; --teal-ink: #fff; --amber: #a85a10; --good: #1b7a4b; --hover: #e4eaea;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0e1a1e; --stage: #14252a; --surface: #122126; --raise: #1a2d33; --ink: #e6efef; --soft: #93a9ad; --line: #27404699; --teal: #7fe0d6; --teal-ink: #06262a; --amber: #f3a94f; --good: #7ad6a3; --hover: #1f353c; }
-}
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #0e1a1e; --stage: #14252a; --surface: #122126; --raise: #1a2d33; --ink: #e6efef; --soft: #93a9ad; --line: #27404699; --teal: #7fe0d6; --teal-ink: #06262a; --amber: #f3a94f; --good: #7ad6a3; --hover: #1f353c; } }
+:root[data-theme=dark] { color-scheme: dark; --bg: #0e1a1e; --stage: #14252a; --surface: #122126; --raise: #1a2d33; --ink: #e6efef; --soft: #93a9ad; --line: #27404699; --teal: #7fe0d6; --teal-ink: #06262a; --amber: #f3a94f; --good: #7ad6a3; --hover: #1f353c; }
+:root[data-theme=light] { color-scheme: light }
 * { box-sizing: border-box; margin: 0 }
 [hidden] { display: none !important }
 html, body { height: 100% }
@@ -70,3 +70,7 @@ header { grid-area: head; display: flex; align-items: center; gap: 14px; padding
   body.open { grid-template: "head" 52px "stage" minmax(0, 1.25fr) "panel" minmax(0, 1fr) "bar" auto / minmax(0, 1fr) } body:not(.open) { grid-template: "head" 52px "stage" minmax(0, 1fr) "bar" auto / minmax(0, 1fr) }
   .brand b, .lbl { display: none } #panel { border-left: 0; border-top: 1px solid var(--line) } #bar { flex-wrap: wrap; gap: 8px; padding: 10px 12px } #go { flex: 1 } #formats button { padding: 6px 10px } #tools { bottom: 10px }
 }
+
+/* Inside another page: no brand or install button, tighter top bar. */
+.embed .brand, .embed #install { display: none } .embed.empty header { display: none } .embed.empty body { grid-template-rows: 0 minmax(0, 1fr) auto }
+#full { color: var(--soft); white-space: nowrap; font-size: 13px }

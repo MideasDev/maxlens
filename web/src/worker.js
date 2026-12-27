@@ -5,7 +5,10 @@
 // so one damaged scene can never affect another and its memory is released whole.
 import wasmUrl from './maxcore.wasm?url'
 
-const compiled = fetch(wasmUrl).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b))
+// Loaded once the page has settled, or straight away when the first file arrives.
+let compiled
+const engine = () => (compiled ??= fetch(wasmUrl).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)).catch(e => { compiled = undefined; throw e }))
+setTimeout(() => engine().catch(() => {}), 1500)
 const docs = new Map()
 const enc = new TextEncoder(), dec = new TextDecoder()
 
@@ -51,7 +54,7 @@ class Doc {
   }
 }
 
-const make = async data => { const d = new Doc(await WebAssembly.instantiate(await compiled, {})); d.open(new Uint8Array(data)); return d }
+const make = async data => { const d = new Doc(await WebAssembly.instantiate(await engine(), {})); d.open(new Uint8Array(data)); return d }
 const buffers = (v, set = new Set()) => {
   if (ArrayBuffer.isView(v)) set.add(v.buffer); else if (Array.isArray(v)) v.forEach(x => buffers(x, set)); else if (v && typeof v === 'object') Object.values(v).forEach(x => buffers(x, set))
   return set

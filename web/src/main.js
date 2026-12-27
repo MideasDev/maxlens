@@ -10,6 +10,18 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 document.documentElement.lang = lang
 document.title = t.docTitle
 $('#files').setAttribute('aria-label', t.files)
+
+// Another page of the same site can host MaxLens in a frame: ?embed=1&lang=es&theme=dark, and later
+// postMessage({ theme: 'light' }). It is told only which formats were used, never anything about the files.
+const query = new URLSearchParams(location.search), embedded = query.has('embed') && parent !== window
+const setTheme = v => { if (v === 'dark' || v === 'light') document.documentElement.dataset.theme = v }
+const tell = data => { if (embedded) parent.postMessage({ source: 'maxlens', ...data }, location.origin) }
+setTheme(query.get('theme'))
+if (embedded) {
+  document.documentElement.classList.add('embed')
+  $('#full').hidden = false; $('#full').href = `./?lang=${lang}`
+  addEventListener('message', e => { if (e.origin === location.origin && e.source === parent) setTheme(e.data?.theme) })
+}
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t[e.dataset.t] })
 $('#add').textContent = t.add
 
@@ -85,7 +97,7 @@ async function open(f) {
     wait()
   }
   if (active !== f) return
-  if (f.scene) { $('#view').hidden = false; viewer.show(f.scene); viewer.style(style) }
+  if (f.scene) { if (!f.told) { f.told = true; tell({ event: 'open' }) } $('#view').hidden = false; viewer.show(f.scene); viewer.style(style) }
   render()
 }
 async function refreshTextures() {
@@ -134,6 +146,7 @@ async function convert(list) {
   if (all.length === 1) save(new Blob([all[0].data]), all[0].name.split('/').pop())
   else if (all.length) save(zip(all), `${several ? 'MaxLens' : stem(good[0])}.zip`)
   busy = false; wait(); render()
+  if (all.length) tell({ event: 'convert', formats: opt.formats })
   if (failed) say(failed)
 }
 /** Stored (uncompressed) ZIP: meshes and pictures barely shrink and this stays instant. */
@@ -166,6 +179,7 @@ const tool = (k, label, on, act) => { const b = el('button', { title: label, ari
 
 function render() {
   const has = files.length > 0
+  document.documentElement.classList.toggle('empty', !has)
   $('#welcome').hidden = has; $('#add').hidden = !has; $('#bar').hidden = !has; $('#panel').hidden = !active?.scene; $('#tools').hidden = !active?.scene
   document.body.classList.toggle('open', !!active?.scene)
   if (!active?.scene) $('#view').hidden = true
@@ -257,5 +271,5 @@ addEventListener('keydown', e => {
   if (e.key === 'f') viewer.frame(); else if (e.key === 'Escape') select(); else if (e.key === 'h' && picked !== undefined) { setOn(active, family(active, picked), false); select() }
 })
 render()
-setupApp({ accept, installButton: $('#install'), updateBox: $('#update') })
+setupApp({ accept, embedded, installButton: $('#install'), updateBox: $('#update') })
 if (import.meta.env.DEV) window.maxlens = { accept, convert, files, viewer, style, opt, zip }
