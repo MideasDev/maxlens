@@ -99,6 +99,7 @@ async function open(f) {
   if (active !== f) return
   if (f.scene) { if (!f.told) { f.told = true; tell({ event: 'open' }) } $('#view').hidden = false; viewer.show(f.scene); viewer.style(style) }
   render()
+  if (f.scene) viewer.frame() // once the side panel has taken its room
 }
 async function refreshTextures() {
   for (const f of files) if (f.scene) {
