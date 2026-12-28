@@ -56,7 +56,7 @@ fieldset { border: 0; padding: 0; min-width: 0 } legend { font-weight: 640; font
 
 .popular { margin: 0; padding-block: clamp(64px, 9vw, 132px) }
 .popular ul { list-style: none; padding: 0; margin-top: clamp(26px, 3.4vw, 48px); display: grid; grid-template-columns: repeat(3, 1fr); column-gap: clamp(28px, 4vw, 64px) } .popular li { position: relative; padding: 1.15em 0 1.3em; border-top: 1px solid var(--line) }
-h3 { font-size: clamp(1.12rem, 1.45vw, 1.4rem); font-weight: 640; font-stretch: 110%; letter-spacing: -.015em; line-height: 1.2 } h3 a { text-decoration: none } h3 a::after { content: ''; position: absolute; inset: 0 } .popular li:hover h3 { color: var(--teal) } .popular li p { color: var(--soft); margin-top: .35em; font-size: .97em }
+.popular a { font-size: clamp(1.12rem, 1.45vw, 1.4rem); font-weight: 640; font-stretch: 110%; letter-spacing: -.015em; line-height: 1.2; text-decoration: none } .popular a::after { content: ''; position: absolute; inset: 0 } .popular li:hover a { color: var(--teal) } .popular li p { color: var(--soft); margin-top: .35em; font-size: .97em }
 .honest { margin: 0; background: var(--night); border-top: 1px solid var(--night-line); padding-block: clamp(60px, 8vw, 124px); display: grid; grid-template-columns: 7fr 5fr; gap: 40px clamp(36px, 7vw, 120px); align-items: end }
 .honest h2 { max-width: 15em } .honest div p { margin-top: 1.2em; max-width: 36em; color: var(--night-soft) }
 .proof { color: var(--night-soft); max-width: 28em } .proof b { display: block; color: #f3a94f; font-size: clamp(2.7rem, 5.6vw, 5.2rem); line-height: 1; font-weight: 640; font-stretch: 116%; letter-spacing: -.035em; margin-bottom: .22em; white-space: nowrap }

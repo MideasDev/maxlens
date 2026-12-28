@@ -59,7 +59,7 @@ ${extra}</head>
 function page(l) {
   const t = TEXT[l], go = to => `/app/?lang=${l}${to ? `&amp;to=${to}` : ''}`
   const data = { '@context': 'https://schema.org', '@graph': [
-    { '@type': 'WebApplication', name: 'MaxLens', url: SITE + url(l), description: t.desc, inLanguage: l, applicationCategory: 'DesignApplication', operatingSystem: 'Windows, macOS, Linux', browserRequirements: 'WebAssembly, WebGL', isAccessibleForFree: true, featureList: POPULAR.map(k => t.pick.go(...k.toUpperCase().split('-'))), license: 'https://www.gnu.org/licenses/gpl-3.0.html', image: SITE + A['share.jpg'], offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' } },
+    { '@type': 'WebApplication', name: 'MaxLens', url: SITE + url(l), description: t.desc, inLanguage: l, applicationCategory: 'DesignApplication', operatingSystem: 'Windows, macOS, Linux', browserRequirements: 'WebAssembly, WebGL', isAccessibleForFree: true, license: 'https://www.gnu.org/licenses/gpl-3.0.html', image: SITE + A['share.jpg'], offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' } },
     { '@type': 'FAQPage', inLanguage: l, mainEntity: t.faq.items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ] }
   const chips = (group, list, on) => list.map(f => `<label><input type="radio" name="${group}" value="${f}"${f === on ? ' checked' : ''}><span>${name(f)}</span></label>`).join('')
@@ -104,9 +104,10 @@ ${Object.keys(LANGS).map(k => `<link rel="alternate" hreflang="${k}" href="${SIT
   <template id="files">${esc(JSON.stringify({ house: A['house.bin'], light: A['house-light.webp'], small: A['house-light-small.webp'] }))}</template>
 </div>
 
+<!-- A short list for whoever is already here: the page of each conversion is in ToucanKit. -->
 <section class="popular">
   <h2>${t.popular.h2}</h2>
-  <ul>${POPULAR.map(k => { const [a, b] = k.split('-'); return `<li><h3><a href="${go(b)}">${t.pick.go(a.toUpperCase(), b.toUpperCase())}</a></h3><p>${t.popular.why[k]}</p></li>` }).join('')}</ul>
+  <ul>${POPULAR.map(k => { const [a, b] = k.split('-'); return `<li><a href="${go(b)}">${t.pick.go(a.toUpperCase(), b.toUpperCase())}</a><p>${t.popular.why[k]}</p></li>` }).join('')}</ul>
 </section>
 
 <section class="honest">
