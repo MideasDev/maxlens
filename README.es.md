@@ -66,7 +66,7 @@ core/target/release/maxlens convert escena.max salida/ glb,fbx 0.0254
 | `.fbx` | Versiones 6 y 7, binario y texto. Personajes y formas en la pose guardada, texturas incrustadas |
 | `.obj` | Con su `.mtl` y sus texturas. Color de vértice |
 | `.stl`, `.ply` | Binario y texto. Color de vértice en PLY |
-| `.glb`, `.gltf` | glTF 2.0, incluida la compresión Meshopt, con personajes y formas en la pose guardada |
+| `.glb`, `.gltf` | glTF 2.0, incluidas las compresiones Draco y Meshopt, con personajes y formas en la pose guardada |
 
 Decide el contenido, no la extensión. OBJ, STL y PLY no dicen qué eje es el vertical: se supone el habitual y se puede cambiar.
 
@@ -82,7 +82,7 @@ Decide el contenido, no la extensión. OBJ, STL y PLY no dicen qué eje es el ve
 - No exporta animaciones ni esqueletos: los personajes salen en su pose original.
 - No reconstruye partículas, proxies de V-Ray, referencias externas (XRef), superficies NURBS ni objetos de plugins sin malla guardada. La ficha «Fidelidad» indica qué falta en cada escena.
 - Puertas pivotantes y ventanas Awning son aproximadas; otros tipos de puertas y ventanas no se reconstruyen.
-- No lee todavía glTF comprimidos con Draco ni texturas KTX2. Las nubes de puntos no tienen superficies que convertir.
+- No lee todavía las texturas KTX2 de glTF. Las nubes de puntos no tienen superficies que convertir.
 - USDZ no conserva el color de vértice.
 - macOS enseña FBX y GLB con su propia extensión, así que el Finder puede no mostrarlos.
 - Un `.max` no declara de forma fiable su unidad. Se supone pulgadas, el valor inicial de 3ds Max, y se puede cambiar.

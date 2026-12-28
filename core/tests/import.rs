@@ -195,6 +195,21 @@ fn gltf_with_its_own_files_and_a_skin() {
 }
 
 #[test]
+fn gltf_compressed_with_draco() {
+    // An open cylinder of radius 1 and height 2, cut along its side for the texture.
+    let mesh = "RFJBQ08CAgEBAAAAQkACQAAAGO+6ruu6ruu6ruu6ruu6ruu6ruu6ruu6bv8BEf8CnkT/Ap5EA/8AAAAAAAEAAAEACQMAAAIBAQkDAAEDAQMJAgACAgEBAQEF8QxJK00BVCdNAQdNAS9NAU0BH50BTQEHTQFNAR9NAU0BL00BTQEHpKQHpKT//////wtU/////////////////////////3tUOjgUtNGm2V1sriT/ElG8dZGObc4rsyZEH54Y0yPPkqQxjQHbwg7Aqm3FC2jDGqSebYH+qqya1N1i818AAAAA/wcAAAAAgL8AAIC/AACAvwAAAEALBgMBAQXgHwkgf/j4A9EFF/EBC/j4+Pg/8QH///////////////////////////////////////////////////////////////////////////////8D8QH/2/g/+Pj4+AvxARfRBQP4+DNSUJsIMz/RApmVSWLWlr2ENSeZT/bivthcOuNAJdWE19RYn6yXe/VpGT18IkSSFVJB+4D/DwAA/wcAAP8C3UQMBQEBAQWQEYUQfHz///83tQkD0QUHfP///////////////591AXz////////////////////3+P/j+AN8C/gD4QMDRQcDZQMLVQUTVQU5PPGDvKTy5gbbLBtkpyeP9FJE+taalZCCqwgjisIDirP254Qi5hWOAHQEGdrpd+YZUhWEnLMjxRiQQAAAAAECbEQAAAAA/z8AAAAAAAAAAAAAAACAPw4=";
+    let j = format!(r#"{{"asset":{{"version":"2.0"}},"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+      "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}},"indices":3,"extensions":{{"KHR_draco_mesh_compression":{{"bufferView":0,"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}}}}}}}]}}],
+      "buffers":[{{"uri":"data:application/octet-stream;base64,{mesh}","byteLength":581}}],"bufferViews":[{{"buffer":0,"byteLength":581}}],
+      "accessors":[{{"componentType":5126,"count":66,"type":"VEC3"}},{{"componentType":5126,"count":66,"type":"VEC3"}},{{"componentType":5126,"count":66,"type":"VEC2"}},{{"componentType":5123,"count":192,"type":"SCALAR"}}]}}"#);
+    let s = open(j.as_bytes()).unwrap();
+    assert!(s.issues.is_empty());
+    let t = &s.meshes[0].tri;
+    assert_eq!((t.tri_count(), t.pos.len(), t.uv.as_ref().map(|u| u.len())), (64, 66, Some(66)));
+    near(&measure(&s).0, &[-1., -1., -1., 1., 1., 1.], 1e-3);
+}
+
+#[test]
 fn contents_decide_the_format() {
     for (d, f) in [(&b"glTF\x02\0\0\0"[..], Some("glb")), (b"\n\n# hi\nv 1 2 3\n", Some("obj")), (b"solid x\nfacet normal 0 0 0", Some("stl")), (b"{\"asset\":{}}", Some("gltf")), (b"PK\x03\x04", None), (b"", None), (b"just text\nvery short", None)] { assert_eq!(sniff(d), f) }
     assert_eq!(open(b"hello").err().unwrap(), "unknown");

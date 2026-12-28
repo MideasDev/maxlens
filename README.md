@@ -65,7 +65,7 @@ core/target/release/maxlens convert scene.max output/ glb,fbx 0.0254
 | `.fbx` | Versions 6 and 7, binary and text. Skins and shape keys in the saved pose, embedded textures |
 | `.obj` | With its `.mtl` and textures. Vertex colours |
 | `.stl`, `.ply` | Binary and text. PLY vertex colours |
-| `.glb`, `.gltf` | glTF 2.0, including Meshopt compression, skins and morph targets in the saved pose |
+| `.glb`, `.gltf` | glTF 2.0, including Draco and Meshopt compression, skins and morph targets in the saved pose |
 
 The contents decide the format, not the extension. OBJ, STL and PLY do not say which axis points up: MaxLens assumes the usual one and lets you change it.
 
@@ -83,7 +83,7 @@ Compared with 34 public scenes and their official glTF exports, 405 of 440 objec
 - Animation and skeletons are not exported. Characters appear in their original pose.
 - Particles, V-Ray proxies, XRefs, NURBS and plug-in objects without a stored mesh are not rebuilt.
 - Pivot doors and awning windows are approximate. Other doors and windows are missing.
-- glTF files compressed with Draco or with KTX2 textures cannot be read yet. Point clouds have no surfaces to convert.
+- KTX2 textures in glTF files cannot be read yet. Point clouds have no surfaces to convert.
 - USDZ files do not keep vertex colours.
 - macOS handles FBX and GLB previews with its own extension, so Finder may not show them.
 - `.max` files do not reliably say which unit they use. MaxLens assumes inches, the 3ds Max default, and lets you change it.

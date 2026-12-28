@@ -5,8 +5,12 @@
 use super::json::{self, J};
 use super::*;
 
+const DRACO: &str = "KHR_draco_mesh_compression";
+
 struct R<'a> { j: J, bufs: Vec<Option<std::borrow::Cow<'a, [u8]>>>, budget: usize, /// Buffer views that were compressed.
-    open: HashMap<usize, Vec<u8>> }
+    open: HashMap<usize, Vec<u8>>,
+    /// Accessors and triangles that came out of a Draco mesh, the latter by buffer view.
+    values: HashMap<usize, (Vec<f32>, usize)>, faces: HashMap<usize, Vec<u32>> }
 
 fn data_uri(u: &str) -> Option<Vec<u8>> { let (h, b) = u.strip_prefix("data:")?.split_once(',')?; if h.ends_with("base64") { Some(base64(b.as_bytes())) } else { Some(percent(b)) } }
 fn percent(s: &str) -> Vec<u8> {
@@ -50,6 +54,10 @@ impl R<'_> {
         let c = match a.get("type").str()? { "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" | "MAT2" => 4, "MAT3" => 9, "MAT4" => 16, _ => return None };
         let (n, ty, norm) = (a.get("count").idx()?, a.get("componentType").idx()?, a.get("normalized").on());
         self.budget = self.budget.checked_sub(n.checked_mul(c)?)?;
+        if let Some((v, c)) = self.values.get(&i) {
+            let top = match (norm, ty) { (true, 5120) => 127., (true, 5121) => 255., (true, 5122) => 32767., (true, 5123) => 65535., _ => 1. };
+            return Some((v.iter().map(|v| if v.is_finite() { (v / top).max(if norm { -1. } else { f32::MIN }) } else { 0. }).collect(), *c));
+        }
         let mut out = Vec::new();
         if a.get("bufferView").some() { self.raw(a.get("bufferView"), a.get("byteOffset").idx().unwrap_or(0), ty, norm, n, c, 0, &mut out)? } else { out.resize(n * c, 0.) }
         let s = a.get("sparse");
@@ -160,7 +168,7 @@ pub fn load(d: &[u8], o: &Open) -> Result<Scene, String> {
     }
     if !o.last && !k.s.needs.is_empty() { return Ok(k.s) }
     if k.s.needs.iter().any(|n| !o.side.contains_key(n)) { return Err("needs".into()) }
-    let mut r = R { j, bufs, budget: d.len().max(1 << 24).saturating_mul(8), open: HashMap::new() };
+    let mut r = R { j, bufs, budget: d.len().max(1 << 24).saturating_mul(8), open: HashMap::new(), values: HashMap::new(), faces: HashMap::new() };
     let mut room = d.len().max(1 << 20).saturating_mul(64);
     for (i, v) in r.j.get("bufferViews").list().iter().enumerate() {
         let e = v.get("extensions");
@@ -174,6 +182,16 @@ pub fn load(d: &[u8], o: &Open) -> Result<Scene, String> {
         match out { Some(o) => { r.open.insert(i, o); } None => k.note("compressed", "Meshopt") }
     }
     let j = r.j.clone();
+    let mut failed = std::collections::HashSet::new();
+    for p in j.get("meshes").list().iter().flat_map(|m| m.get("primitives").list()) {
+        let e = p.get("extensions").get(DRACO);
+        let Some(v) = e.get("bufferView").idx().filter(|v| !r.faces.contains_key(v) && !failed.contains(v)) else { continue };
+        let Some(m) = r.view(v).and_then(draco::decode) else { failed.insert(v); k.note("compressed", "Draco"); continue };
+        for (id, c, d) in m.attrs {
+            for (name, a) in p.get("attributes").pairs() { if e.get("attributes").get(name).idx() == Some(id as usize) { if let Some(a) = a.idx() { r.values.insert(a, (d.clone(), c)); } } }
+        }
+        r.faces.insert(v, m.faces);
+    }
 
     // ---- materials
     let mut tex: Vec<Option<TexRef>> = vec![];
@@ -304,11 +322,12 @@ fn mesh(r: &mut R, me: &J, name: &str, w: &[f64], skin: Option<&Skin>, coloured:
     let mut t = TriMesh { uv: with_uv.then(Vec::new), col: coloured.then(Vec::new), ..Default::default() };
     let mut by: std::collections::BTreeMap<usize, Vec<u32>> = Default::default();
     for p in prims {
-        if p.get("extensions").get("KHR_draco_mesh_compression").some() { k.note("compressed", "Draco") }
         let Some((pos, nrm)) = primitive(r, p, w, skin) else { continue };
         let n = pos.len() as u32;
-        let ix = match p.get("indices").idx() { Some(i) => match r.indices(i) { Some(i) => i, None => continue }, None => (0..n).collect() };
-        let mut tri: Vec<u32> = match p.get("mode").idx().unwrap_or(4) {
+        let packed = p.get("extensions").get(DRACO).get("bufferView").idx().and_then(|v| r.faces.get(&v)).cloned();
+        let mode = if packed.is_some() { 4 } else { p.get("mode").idx().unwrap_or(4) };
+        let ix = if let Some(f) = packed { f } else { match p.get("indices").idx() { Some(i) => match r.indices(i) { Some(i) => i, None => continue }, None => (0..n).collect() } };
+        let mut tri: Vec<u32> = match mode {
             4 => { let mut i = ix; i.truncate(i.len() / 3 * 3); i }
             5 => ix.windows(3).enumerate().flat_map(|(i, t)| if i % 2 == 0 { [t[0], t[1], t[2]] } else { [t[1], t[0], t[2]] }).collect(),
             6 => ix.windows(2).skip(1).flat_map(|t| [ix[0], t[0], t[1]]).collect(),

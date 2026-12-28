@@ -9,6 +9,7 @@ use crate::math::*;
 use crate::mesh::*;
 use std::collections::HashMap;
 
+pub mod draco;
 mod fbx;
 mod gltf;
 mod json;

@@ -15,7 +15,7 @@ extension MaxDocument.Failure {
         case .sides: L("Faltan los archivos .bin que van junto a este.", "The .bin files that go with this one are missing.")
         case .points: L("Este archivo solo contiene puntos, sin superficies que convertir.", "This file only contains points, with no surfaces to convert.")
         case .old: L("Es una versión del formato demasiado antigua.", "This version of the format is too old.")
-        case .compressed: L("La geometría está comprimida con Draco, que todavía no se puede leer.", "The geometry is compressed with Draco, which cannot be read yet.")
+        case .compressed: L("La geometría está comprimida de una forma que no se puede leer.", "The geometry is compressed in a way that cannot be read.")
         case .damaged: L("El archivo está incompleto o dañado.", "The file is incomplete or damaged.")
         case .empty: L("La escena está vacía.", "The scene is empty.")
         case .unreadable: L("No se puede leer el archivo.", "The file cannot be read.")

@@ -10,6 +10,7 @@ impl J {
     pub fn get(&self, k: &str) -> &J { match self { J::Obj(o) => o.iter().find(|x| x.0 == k).map_or(&NULL, |x| &x.1), _ => &NULL } }
     pub fn at(&self, i: usize) -> &J { self.list().get(i).unwrap_or(&NULL) }
     pub fn list(&self) -> &[J] { match self { J::Arr(a) => a, _ => &[] } }
+    pub fn pairs(&self) -> &[(String, J)] { match self { J::Obj(o) => o, _ => &[] } }
     pub fn num(&self) -> Option<f64> { match self { J::Num(n) => Some(*n), _ => None } }
     pub fn idx(&self) -> Option<usize> { self.num().filter(|n| *n >= 0. && *n < 4e9).map(|n| n as usize) }
     pub fn str(&self) -> Option<&str> { match self { J::Str(s) => Some(s), _ => None } }
