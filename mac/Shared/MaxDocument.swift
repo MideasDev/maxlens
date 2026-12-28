@@ -89,12 +89,12 @@ final class MaxDocument: @unchecked Sendable {
         withLock { var v = [Float](repeating: 1, count: 4); ml_factor(doc, material, &v); return (Array(v[0..<3]), v[3] > 0) }
     }
 
-    struct Options { var unit = 0.0254; var up: Int32 = 0; var hidden = false; var textures = true; var only: [UInt32] = [] }
+    struct Options { var unit = 0.0254; var flat = 0.0; var up: Int32 = 0; var hidden = false; var textures = true; var only: [UInt32] = [] }
 
     func export(_ format: String, name: String, options o: Options) throws -> [(name: String, data: Data)] {
         try withLock {
             let f = Array(format.utf8), s = Array(name.utf8)
-            let n = ml_export(doc, f, f.count, s, s.count, o.unit, o.up, (o.hidden ? 1 : 0) | (o.textures ? 0 : 2), o.only, o.only.count)
+            let n = ml_export(doc, f, f.count, s, s.count, o.unit, o.flat, o.up, (o.hidden ? 1 : 0) | (o.textures ? 0 : 2), o.only, o.only.count)
             if n == -1 { throw Failure.nothingToExport }
             guard n > 0 else { throw Failure.exportFailed }
             defer { ml_out_clear(doc) }

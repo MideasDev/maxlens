@@ -123,13 +123,13 @@ pub extern "C" fn ml_factor(d: &Doc, mat: usize, o: *mut f32) {
     if let Some(m) = d.scene.materials.get(mat) { let c = d.scene.factor(m); for k in 0..3 { unsafe { *o.add(k) = c[k] as f32 } } unsafe { *o.add(3) = d.prepared.get(mat).is_some_and(|p| p.has_alpha) as u8 as f32 } }
 }
 
-/// Convert. `up`: 0 automatic, 1 Y up, 2 Z up. `flags`: 1 include hidden, 2 no textures, 4 pack several files as one ZIP.
+/// Convert. `flat`: metres per unit of OBJ and PLY, 0 automatic. `up`: 0 automatic, 1 Y up, 2 Z up. `flags`: 1 include hidden, 2 no textures, 4 pack several files as one ZIP.
 /// `only` lists node indices when `only_n` is not zero. Returns the number of files, or a negative error.
 #[no_mangle]
-pub extern "C" fn ml_export(d: &mut Doc, fmt: *const u8, fmt_n: usize, stem: *const u8, stem_n: usize, unit: f64, up: i32, flags: u32, only: *const u32, only_n: usize) -> i32 {
+pub extern "C" fn ml_export(d: &mut Doc, fmt: *const u8, fmt_n: usize, stem: *const u8, stem_n: usize, unit: f64, flat: f64, up: i32, flags: u32, only: *const u32, only_n: usize) -> i32 {
     let (f, s) = (String::from_utf8_lossy(slice(fmt, fmt_n)).to_string(), String::from_utf8_lossy(slice(stem, stem_n)).to_string());
     let list = if only_n > 0 && !only.is_null() { Some(unsafe { std::slice::from_raw_parts(only, only_n) }.iter().map(|i| *i as usize).collect()) } else { None };
-    let o = Options { unit: if unit > 0. { unit } else { 0.0254 }, y_up: match up { 1 => Some(true), 2 => Some(false), _ => None }, hidden: flags & 1 != 0, only: list, textures: flags & 2 == 0, lines: false };
+    let o = Options { unit: if unit > 0. { unit } else { 0.0254 }, flat: Some(flat).filter(|u| *u > 0.), y_up: match up { 1 => Some(true), 2 => Some(false), _ => None }, hidden: flags & 1 != 0, only: list, textures: flags & 2 == 0, lines: false };
     d.out.clear();
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| export::export(&d.scene, &f, &s, &o))) {
         Ok(Ok(mut v)) => {

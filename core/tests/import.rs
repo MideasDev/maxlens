@@ -292,6 +292,26 @@ fn a_3mf_from_a_slicer() {
 }
 
 #[test]
+fn numbers_survive_between_formats_without_a_unit() {
+    // A box of 1 x 2 x 3 millimetres: as an STL, as an OBJ made from it and back.
+    let mut s = sample();
+    s.nodes.truncate(1);
+    s.nodes[0].world = Mat::ID;
+    s.nodes[0].local = Mat::ID;
+    let mm = Options { unit: 0.001, ..Default::default() };
+    let widest = |s: &Scene| s.meshes.iter().flat_map(|m| m.lo.iter().zip(&m.hi).map(|(a, b)| (b - a) as f64)).fold(0., f64::max);
+    let stl = open(&export(&s, "stl", "t", &mm).unwrap()[0].1).unwrap();
+    for f in ["obj", "ply"] {
+        let get = |s: &Scene, o: &Options| load(&export(s, f, "t", o).unwrap()[0].1, &Open { last: true, ..Default::default() }).unwrap();
+        near(&[widest(&get(&stl, &mm))], &[3.], 1e-5);
+        near(&[widest(&get(&get(&stl, &mm), &mm))], &[3.], 1e-5);
+        // Asked for a unit, that one; and from a scene that has its own, metres.
+        near(&[widest(&get(&stl, &Options { flat: Some(0.01), ..mm.clone() }))], &[0.3], 1e-6);
+        near(&[widest(&get(&s, &mm))], &[0.003], 1e-8);
+    }
+}
+
+#[test]
 fn contents_decide_the_format() {
     for (d, f) in [(&b"glTF\x02\0\0\0"[..], Some("glb")), (b"\n\n# hi\nv 1 2 3\n", Some("obj")), (b"solid x\nfacet normal 0 0 0", Some("stl")), (b"{\"asset\":{}}", Some("gltf")), (b"PK\x03\x04", None), (b"", None), (b"just text\nvery short", None)] { assert_eq!(sniff(d), f) }
     assert_eq!(open(b"hello").err().unwrap(), "unknown");

@@ -15,6 +15,8 @@ use std::sync::Arc;
 pub struct Options {
     /// Metres per scene unit.
     pub unit: f64,
+    /// Metres per unit in OBJ and PLY, which do not say theirs. `None`: see `flat_unit`.
+    pub flat: Option<f64>,
     /// `None` = whatever the format expects.
     pub y_up: Option<bool>,
     pub hidden: bool,
@@ -23,7 +25,7 @@ pub struct Options {
     pub textures: bool,
     pub lines: bool,
 }
-impl Default for Options { fn default() -> Self { Options { unit: 0.0254, y_up: None, hidden: false, only: None, textures: true, lines: false } } }
+impl Default for Options { fn default() -> Self { Options { unit: 0.0254, flat: None, y_up: None, hidden: false, only: None, textures: true, lines: false } } }
 
 pub type Files = Vec<(String, Vec<u8>)>;
 
@@ -52,6 +54,14 @@ pub fn export(s: &Scene, fmt: &str, stem: &str, o: &Options) -> Result<Files, St
     };
     if !s.nodes.iter().enumerate().any(|(i, n)| n.mesh.is_some() && wanted(s, o, i)) { return Err("nothing".into()) }
     Ok(f)
+}
+
+/// Scale for OBJ and PLY. From a format that is also just numbers, or made for printing, the numbers stay
+/// as they are: 20 is still 20 for whoever opens the result. The rest comes out in metres.
+fn flat_unit(s: &Scene, o: &Options) -> (f64, &'static str) {
+    let u = o.flat.filter(|u| *u > 0.).unwrap_or(if matches!(s.format, "stl" | "3mf" | "obj" | "ply") { o.unit } else { 1. });
+    let name = [(0.001, "millimetres"), (0.01, "centimetres"), (1., "metres"), (0.0254, "inches"), (0.3048, "feet")].iter().find(|n| (n.0 / u - 1.).abs() < 1e-6).map_or("custom", |n| n.1);
+    (o.unit / u, name)
 }
 
 fn wanted(s: &Scene, o: &Options, i: usize) -> bool {
@@ -285,11 +295,12 @@ fn hint(s: &Scene, t: Option<&crate::materials::TexRef>, suffix: &str) -> String
 // ---------------------------------------------------------------- OBJ
 
 fn obj(s: &Scene, stem: &str, o: &Options) -> Files {
-    let mut t = format!("# MaxLens\nmtllib {}.mtl\n", safe(stem, "scene"));
+    let (scale, unit) = flat_unit(s, o);
+    let mut t = format!("# MaxLens\n# Units: {unit}\nmtllib {}.mtl\n", safe(stem, "scene"));
     let names = unique(s.materials.iter().map(|m| safe(&m.name, "material")));
     let (mut bv, mut bt, mut bn) = (1usize, 1usize, 1usize);
     let mut used = BTreeSet::new();
-    for (n, m, w, flip) in baked(s, o, o.y_up.unwrap_or(true), o.unit) {
+    for (n, m, w, flip) in baked(s, o, o.y_up.unwrap_or(true), scale) {
         let _ = writeln!(t, "o {}", safe(&n.name, "object"));
         let (pos, faces) = topology(m);
         // Widely understood extension: a colour after each position.
@@ -363,9 +374,10 @@ fn stl(s: &Scene, o: &Options) -> Vec<u8> {
 }
 
 fn ply(s: &Scene, o: &Options) -> Vec<u8> {
+    let (scale, unit) = flat_unit(s, o);
     let (mut v, mut f) = (vec![], vec![]);
     let (mut nv, mut nf) = (0u32, 0u32);
-    for (_, m, w, flip) in baked(s, o, o.y_up.unwrap_or(false), o.unit) {
+    for (_, m, w, flip) in baked(s, o, o.y_up.unwrap_or(false), scale) {
         let nm = nmat(&w);
         for (g, mi) in m.tri.groups.iter().zip(&m.mats) {
             let f0 = s.factor(&s.materials[*mi]);
@@ -390,7 +402,7 @@ fn ply(s: &Scene, o: &Options) -> Vec<u8> {
             }
         }
     }
-    let mut b = format!("ply\nformat binary_little_endian 1.0\ncomment MaxLens\nelement vertex {nv}\nproperty float x\nproperty float y\nproperty float z\nproperty float nx\nproperty float ny\nproperty float nz\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face {nf}\nproperty list uchar uint vertex_indices\nend_header\n").into_bytes();
+    let mut b = format!("ply\nformat binary_little_endian 1.0\ncomment MaxLens\ncomment Units: {unit}\nelement vertex {nv}\nproperty float x\nproperty float y\nproperty float z\nproperty float nx\nproperty float ny\nproperty float nz\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face {nf}\nproperty list uchar uint vertex_indices\nend_header\n").into_bytes();
     b.extend(v); b.extend(f);
     b
 }

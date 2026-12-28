@@ -1,6 +1,6 @@
 # MaxLens
 
-Mira archivos 3D, míralos por dentro y conviértelos, en el navegador o en el Mac. Abre escenas `.max` de 3ds Max sin tener 3ds Max, y también 3DS, FBX, OBJ, GLB, 3MF, STL y PLY. [English](README.md)
+Mira archivos 3D, míralos por dentro y conviértelos, en el navegador o en el Mac. Abre escenas `.max`, y también 3DS, FBX, OBJ, GLB, 3MF, STL y PLY. [English](README.md)
 
 ### [Ábrelo en maxlens.app](https://maxlens.app/es/)
 
@@ -94,7 +94,7 @@ Requisitos al publicar: HTTPS, y que `sw.js` e `index.html` no se guarden en cac
 cd core && cargo build --release
 ```
 
-El último parámetro son los metros por unidad (0.0254 = pulgadas). Sin él se usa la unidad del archivo:
+El último parámetro son los metros por unidad (0.0254 = pulgadas). Sin él se usa la unidad del archivo. Uno más fija la unidad de OBJ y PLY:
 
 ```bash
 core/target/release/maxlens convert escena.max salida/ glb,fbx 0.0254
@@ -132,7 +132,7 @@ Decide el contenido, no la extensión. OBJ, STL y PLY no dicen qué eje es el ve
 - Los 3MF cifrados, o que solo llevan capas o funciones volumétricas, no tienen superficies que mostrar. Los volúmenes negativos no se restan.
 - USDZ no conserva el color de vértice.
 - macOS enseña FBX y GLB con su propia extensión, así que el Finder puede no mostrarlos.
-- OBJ y PLY no dicen en qué unidad están. MaxLens los escribe en metros, y STL y 3MF en milímetros. Si un archivo se abre con otro tamaño, cambia su unidad antes de convertirlo.
+- OBJ y PLY no dicen en qué unidad están. Si vienes de STL, 3MF, OBJ o PLY, MaxLens conserva los números del archivo; desde los demás escribe metros. En Opciones puedes elegir otra unidad. STL y 3MF se escriben siempre en milímetros.
 - Un `.max` no declara de forma fiable su unidad. Se supone pulgadas, el valor inicial de 3ds Max, y se puede cambiar.
 - Los `.max` no llevan las texturas dentro: hay que tenerlas junto a la escena o indicar su carpeta.
 

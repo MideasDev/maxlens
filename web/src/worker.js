@@ -54,7 +54,7 @@ class Doc {
   convert(fmt, stem, o) {
     const f = enc.encode(fmt), s = enc.encode(stem), only = new Uint8Array(new Uint32Array(o.only || []).buffer)
     const pf = this.put(f), ps = this.put(s), po = this.put(only)
-    const n = this.x.ml_export(this.d, pf, f.length, ps, s.length, o.unit, o.up, (o.hidden ? 1 : 0) | (o.textures ? 0 : 2) | (o.zip ? 4 : 0), po, only.length / 4)
+    const n = this.x.ml_export(this.d, pf, f.length, ps, s.length, o.unit, o.flat || 0, o.up, (o.hidden ? 1 : 0) | (o.textures ? 0 : 2) | (o.zip ? 4 : 0), po, only.length / 4)
     this.free(pf, f.length); this.free(ps, s.length); this.free(po, only.length)
     if (n <= 0) throw n === -1 ? 'nothing' : 'export'
     const out = []

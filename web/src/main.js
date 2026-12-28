@@ -38,7 +38,7 @@ const core = (job, args = {}, transfer = []) => new Promise((yes, no) => { waiti
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('maxlens.' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('maxlens.' + k, JSON.stringify(v)) } catch { /* private mode */ } } }
 const METRES = { in: 0.0254, mm: 0.001, cm: 0.01, m: 1, ft: 0.3048 }
 const FORMATS = ['glb', 'fbx', 'obj', 'usdz', 'stl', '3mf', 'ply']
-const opt = { formats: store.get('formats', ['glb']), up: 0, textures: true, hidden: false }
+const opt = { formats: store.get('formats', ['glb']), up: 0, flat: 0, textures: true, hidden: false }
 // ?to=stl starts with that format chosen, without changing what the user had saved.
 if (FORMATS.includes(query.get('to'))) opt.formats = [query.get('to')]
 const files = [] // { id, name, file, scene, info, error, manual, unit, have, lacks }
@@ -47,8 +47,10 @@ const MODEL = /\.(max|3ds|fbx|obj|stl|ply|glb|gltf|3mf)$/i, SIDE = /\.(mtl|bin)$
 const EXACT = ['fbx', 'glb', 'gltf', '3mf']
 const unitKey = metres => Object.keys(METRES).find(k => METRES[k] === metres)
 const chosen = format => EXACT.includes(format) ? undefined : store.get(`unit.${format}`, format === 'max' ? store.get('unit', 'in') : undefined)
-const unitOf = i => chosen(i.format) ?? unitKey(i.unit) ?? (i.format === '3ds' ? 'in' : 'm')
-const units = () => ({ ...Object.fromEntries(['max', '3ds', 'obj', 'stl', 'ply'].map(k => [k, METRES[chosen(k) ?? (k === '3ds' ? 'in' : '')]]).filter(x => x[1])), other: 1 })
+// OBJ and PLY do not say their unit. For whoever comes to make something printable it is millimetres; otherwise metres.
+const printing = ['stl', '3mf'].includes(query.get('to')), loose = format => ['obj', 'ply'].includes(format)
+const unitOf = i => chosen(i.format) ?? unitKey(i.unit) ?? (i.format === '3ds' ? 'in' : printing && loose(i.format) ? 'mm' : 'm')
+const units = () => ({ ...Object.fromEntries(['max', '3ds', 'obj', 'stl', 'ply'].map(k => [k, METRES[chosen(k) ?? (k === '3ds' ? 'in' : printing && loose(k) ? 'mm' : '')]]).filter(x => x[1])), other: 1 })
 const ups = {} // up axis chosen by hand for formats that do not declare it: 1 Y, 2 Z
 const pool = new Map() // texture files by lower-case name
 let active = null, tab = 'scene', picked, nextId = 1, busy = false
@@ -169,7 +171,7 @@ async function convert(list) {
   const all = [], several = good.length > 1
   let failed = null
   for (const f of good) {
-    const options = { unit: METRES[f.unit], up: opt.up, hidden: opt.hidden, textures: opt.textures, zip: false }
+    const options = { unit: METRES[f.unit], flat: opt.flat, up: opt.up, hidden: opt.hidden, textures: opt.textures, zip: false }
     if (f.manual?.size) options.only = f.info.nodes.map((n, i) => i).filter(i => f.manual.get(i) ?? (opt.hidden || !f.info.nodes[i].hidden))
     try {
       let out
@@ -250,17 +252,21 @@ const box = (title, ...kids) => el('section', {}, el('h2', { textContent: title 
 function facts(f) {
   const i = f.info, b = viewer.bounds(), s = b ? [b.max.x - b.min.x, b.max.z - b.min.z, b.max.y - b.min.y].map(v => v * METRES[f.unit]) : null
   const [k, u] = !s || Math.max(...s) >= 1 ? [1, 'm'] : Math.max(...s) < 0.02 ? [1000, 'mm'] : [100, 'cm']
-  const unit = el('select', { onchange: e => { f.unit = e.target.value; if (!EXACT.includes(i.format)) { store.set(`unit.${i.format}`, f.unit); files.forEach(x => { if (x.info?.format === i.format) x.unit = f.unit }) } render() } }, ...Object.entries(t.units).map(([k, n]) => el('option', { value: k, textContent: n, selected: k === f.unit }))); unit.setAttribute('aria-label', t.unit)
+  const use = v => { f.unit = v; if (!EXACT.includes(i.format)) { store.set(`unit.${i.format}`, v); files.forEach(x => { if (x.info?.format === i.format) x.unit = v }) } render() }
+  const unit = el('select', { onchange: e => use(e.target.value) }, ...Object.entries(t.units).map(([k, n]) => el('option', { value: k, textContent: n, selected: k === f.unit }))); unit.setAttribute('aria-label', t.unit)
   const axis = i.guessUp ? el('select', { onchange: e => { ups[i.format] = +e.target.value; files.forEach(x => { if (x.info?.format === i.format) unload(x) }); open(f) } }, ...['Y', 'Z'].map((x, k) => el('option', { value: k + 1, textContent: x, selected: i.yUp === !k }))) : null; axis?.setAttribute('aria-label', t.fileUp)
   const issues = new Map(); [{ name: '', issues: i.issues }, ...i.nodes].forEach(n => n.issues.forEach(x => { const s = (t.issues[x.code] || (w => w))(x.what); issues.has(s) || issues.set(s, { bad: ['object', 'proxy', 'xref', 'damaged', 'modifier', 'compressed'].includes(x.code), who: [] }); issues.get(s).who.push(n.name) }))
-  return { size: s ? s.map(x => num(x * k, { maximumSignificantDigits: 4 })).join(' × ') + ` ${u}` : '—', unit, axis, issues, missing: [...i.lacks, ...i.textures.filter((_, k) => !f.have.has(k))], total: i.textures.length + i.needs.length }
+  // Nobody prints a part of several metres: most likely the numbers were millimetres.
+  const big = s && loose(i.format) && Math.max(...s) > 2 && opt.formats.some(x => x === 'stl' || x === '3mf')
+  const doubt = big ? el('p', { className: 'doubt' }, t.tooBig(`${num(Math.max(...s), { maximumSignificantDigits: 3 })} m`) + ' ', el('button', { textContent: t.useMm, onclick: () => use('mm') })) : null
+  return { doubt, size: s ? s.map(x => num(x * k, { maximumSignificantDigits: 4 })).join(' × ') + ` ${u}` : '—', unit, axis, issues, missing: [...i.lacks, ...i.textures.filter((_, k) => !f.have.has(k))], total: i.textures.length + i.needs.length }
 }
 const addTextures = missing => missing.length ? el('button', { className: 'quiet wide', textContent: t.addTextures, onclick: () => { extras = true; $('#inputDir').click() } }) : null
 
 /** One line under the model, in place of the side panel. */
 function renderBrief() {
   const x = facts(active), field = (k, v) => el('label', {}, el('span', { textContent: k }), v)
-  $('#brief').replaceChildren(field(t.size, el('b', { textContent: x.size })), field(t.unit, x.unit), ...(x.axis ? [field(t.fileUp, x.axis)] : []), ...[...x.issues.keys()].slice(0, 2).map(s => el('small', { textContent: s })), ...(x.missing.length ? [addTextures(x.missing)] : []), $('#full'))
+  $('#brief').replaceChildren(field(t.size, el('b', { textContent: x.size })), field(t.unit, x.unit), ...(x.axis ? [field(t.fileUp, x.axis)] : []), ...(x.doubt ? [x.doubt] : []), ...[...x.issues.keys()].slice(0, 2).map(s => el('small', { textContent: s })), ...(x.missing.length ? [addTextures(x.missing)] : []), $('#full'))
 }
 
 function renderPanel() {
@@ -268,10 +274,10 @@ function renderPanel() {
   $('.tabs').replaceChildren(...['scene', 'objects', 'materials'].map(k => { const b = el('button', { textContent: t[k], role: 'tab', onclick: () => { tab = k; renderPanel() } }); b.setAttribute('aria-selected', tab === k); return b }))
   const body = $('#body'), top = body.dataset.tab === tab ? body.scrollTop : 0; body.dataset.tab = tab
   if (tab === 'scene') {
-    const { size, unit, axis, issues, missing, total } = facts(f), v = parseFloat(i.version)
+    const { doubt, size, unit, axis, issues, missing, total } = facts(f), v = parseFloat(i.version)
     const obj = i.nodes.filter(n => n.mesh >= 0)
     body.replaceChildren(
-      box(t.scene, ...(i.format === 'max' ? [row(t.saved, v ? `3ds Max ${v >= 9 ? Math.floor(v) + 1998 : Math.floor(v)}` : t.before)] : [row(t.format, i.format === 'fbx' ? `FBX ${i.version}` : i.format === 'gltf' ? 'glTF' : i.format.toUpperCase()), ...(i.by ? [row(t.saved, el('b', { className: 'cut', textContent: i.by, title: i.by }))] : [])]), row(t.size, size), row(t.unit, unit), ...(axis ? [row(t.fileUp, axis)] : []), row(t.objects, num(obj.length)), row(t.triangles, num(obj.reduce((a, n) => a + i.meshes[n.mesh].tris, 0))), row(t.camlights, `${i.nodes.filter(n => n.camera).length} · ${i.nodes.filter(n => n.light).length}`)),
+      box(t.scene, ...(i.format === 'max' ? [row(t.saved, v ? `3ds Max ${v >= 9 ? Math.floor(v) + 1998 : Math.floor(v)}` : t.before)] : [row(t.format, i.format === 'fbx' ? `FBX ${i.version}` : i.format === 'gltf' ? 'glTF' : i.format.toUpperCase()), ...(i.by ? [row(t.saved, el('b', { className: 'cut', textContent: i.by, title: i.by }))] : [])]), row(t.size, size), row(t.unit, unit), ...(doubt ? [doubt] : []), ...(axis ? [row(t.fileUp, axis)] : []), row(t.objects, num(obj.length)), row(t.triangles, num(obj.reduce((a, n) => a + i.meshes[n.mesh].tris, 0))), row(t.camlights, `${i.nodes.filter(n => n.camera).length} · ${i.nodes.filter(n => n.light).length}`)),
       ...(total ? [box(t.textures, row(t.found, `${total - missing.length} / ${total}`), ...missing.slice(0, 10).map(m => el('p', { className: 'miss', textContent: m.split(/[\\/]/).pop(), title: m })), missing.length > 10 ? el('p', { className: 'miss', textContent: t.more(missing.length - 10) }) : null, addTextures(missing))] : []),
       box(t.fidelity, ...(issues.size ? [...issues].sort((a, b) => b[1].bad - a[1].bad).map(([s, x]) => el('div', { className: x.bad ? 'issue bad' : 'issue' }, el('b', { textContent: s }), x.who[0] ? el('small', { textContent: x.who.slice(0, 4).join(', ') + (x.who.length > 4 ? `… (${x.who.length})` : '') }) : null)) : [el('p', { className: 'fine', textContent: t.perfect })])))
   } else if (tab === 'objects') {
@@ -310,11 +316,11 @@ function renderCard() {
 }
 
 function renderBar() {
-  $('#formats').replaceChildren(...FORMATS.map(k => { const on = opt.formats.includes(k), b = el('button', { textContent: k.toUpperCase(), title: t.uses[k], onclick: () => { opt.formats = FORMATS.filter(x => x === k ? !on : opt.formats.includes(x)); store.set('formats', opt.formats); renderBar() } }); b.setAttribute('aria-pressed', on); return b }))
+  $('#formats').replaceChildren(...FORMATS.map(k => { const on = opt.formats.includes(k), b = el('button', { textContent: k.toUpperCase(), title: t.uses[k], onclick: () => { opt.formats = FORMATS.filter(x => x === k ? !on : opt.formats.includes(x)); store.set('formats', opt.formats); render() } }); b.setAttribute('aria-pressed', on); return b }))
   const n = files.filter(f => !f.error).length
   $('#go').textContent = n > 1 ? t.convertAll(n) : t.convert; $('#one').hidden = n < 2 || !active?.scene; $('#one').disabled = busy || !opt.formats.length; $('#go').disabled = busy || !n || !opt.formats.length
   const check = (k, label) => el('label', {}, el('input', { type: 'checkbox', checked: opt[k], onchange: e => { opt[k] = e.target.checked } }), label)
-  $('#options .pop').replaceChildren(el('label', { className: 'sel' }, t.up, el('select', { onchange: e => { opt.up = +e.target.value } }, ...[t.upAuto, 'Y', 'Z'].map((x, k) => el('option', { value: k, textContent: x, selected: opt.up === k })))), check('textures', t.withTextures), check('hidden', t.withHidden))
+  $('#options .pop').replaceChildren(el('label', { className: 'sel' }, t.up, el('select', { onchange: e => { opt.up = +e.target.value } }, ...[t.upAuto, 'Y', 'Z'].map((x, k) => el('option', { value: k, textContent: x, selected: opt.up === k })))), el('label', { className: 'sel' }, t.flat, el('select', { onchange: e => { opt.flat = +e.target.value } }, ...[[0, t.auto], ...Object.entries(METRES).map(([k, v]) => [v, t.units[k]])].map(([v, n]) => el('option', { value: v, textContent: n, selected: opt.flat === v })))), check('textures', t.withTextures), check('hidden', t.withHidden))
 }
 $('#go').onclick = () => convert(files)
 $('#one').onclick = () => convert([active])

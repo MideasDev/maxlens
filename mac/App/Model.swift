@@ -22,7 +22,7 @@ struct Format: Identifiable, Hashable {
 struct SceneUnit: Identifiable, Hashable {
     let id: String; let metres: Double; let name: String
     static let all = [
-        SceneUnit(id: "in", metres: 0.0254, name: L("Pulgadas (3ds Max)", "Inches (3ds Max)")),
+        SceneUnit(id: "in", metres: 0.0254, name: L("Pulgadas", "Inches")),
         SceneUnit(id: "mm", metres: 0.001, name: L("Milímetros", "Millimetres")),
         SceneUnit(id: "cm", metres: 0.01, name: L("Centímetros", "Centimetres")),
         SceneUnit(id: "m", metres: 1, name: L("Metros", "Metres")),
@@ -100,6 +100,8 @@ final class Model: ObservableObject {
     @Published var summary: String?
     @AppStorage("formats") private var formatList = "glb"
     @AppStorage("up") var up = 0
+    /// Metres per unit in OBJ and PLY; 0 automatic.
+    @AppStorage("flat") var flat = 0.0
     @AppStorage("hidden") var includeHidden = false
     @AppStorage("textures") var textures = true
     @AppStorage("destination") var destination = ""
@@ -215,7 +217,7 @@ final class Model: ObservableObject {
         converting = true; progress = 0; summary = nil
         for i in list { i.job = .queued }
         var o = MaxDocument.Options()
-        o.up = Int32(up); o.hidden = includeHidden; o.textures = textures
+        o.up = Int32(up); o.flat = flat; o.hidden = includeHidden; o.textures = textures
         let folders = textureFolders, dest = destination, axes = ups
         Task {
             var good = 0

@@ -22,7 +22,7 @@ bool ml_has_texture(const MLDoc *doc, size_t index);
 const uint8_t *ml_image(MLDoc *doc, size_t material, int32_t slot, size_t *len);
 void ml_factor(const MLDoc *doc, size_t material, float *rgba);
 int32_t ml_export(MLDoc *doc, const uint8_t *format, size_t format_len, const uint8_t *stem, size_t stem_len,
-                  double metres_per_unit, int32_t up, uint32_t flags, const uint32_t *only, size_t only_count);
+                  double metres_per_unit, double flat_metres_per_unit, int32_t up, uint32_t flags, const uint32_t *only, size_t only_count);
 const uint8_t *ml_out_name(const MLDoc *doc, size_t index, size_t *len);
 const uint8_t *ml_out_data(const MLDoc *doc, size_t index, size_t *len);
 void ml_out_clear(MLDoc *doc);

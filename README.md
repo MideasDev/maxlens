@@ -1,6 +1,6 @@
 # MaxLens
 
-View 3D files, look inside them and convert them, in the browser or on the Mac. It opens 3ds Max `.max` scenes without 3ds Max, along with 3DS, FBX, OBJ, GLB, 3MF, STL and PLY. [Español](README.es.md)
+View 3D files, look inside them and convert them, in the browser or on the Mac. It opens `.max` scenes, along with 3DS, FBX, OBJ, GLB, 3MF, STL and PLY. [Español](README.es.md)
 
 ### [Open it at maxlens.app](https://maxlens.app)
 
@@ -86,7 +86,7 @@ The house is made and lit by a script, `site/tools/house.py`, that runs in Blend
 cd core && cargo build --release
 ```
 
-The last argument is metres per scene unit (0.0254 = inches). Without it, the unit of the file is used:
+The last argument is metres per scene unit (0.0254 = inches). Without it, the unit of the file is used. One more sets the unit of OBJ and PLY:
 
 ```bash
 core/target/release/maxlens convert scene.max output/ glb,fbx 0.0254
@@ -126,7 +126,7 @@ Compared with 34 public scenes and their official glTF exports, 405 of 440 objec
 - 3MF files that are encrypted, or that hold only slices or volumetric functions, have no surfaces to show. Negative volumes are not subtracted.
 - USDZ files do not keep vertex colours.
 - macOS handles FBX and GLB previews with its own extension, so Finder may not show them.
-- OBJ and PLY do not say which unit they use. MaxLens writes them in metres, and STL and 3MF in millimetres. When a file opens at the wrong size, change its unit before converting.
+- OBJ and PLY do not say which unit they use. Coming from STL, 3MF, OBJ or PLY, MaxLens keeps the numbers of the file; from the rest it writes metres. Options has another unit if you need it. STL and 3MF are always written in millimetres.
 - `.max` files do not reliably say which unit they use. MaxLens assumes inches, the 3ds Max default, and lets you change it.
 - `.max` files do not contain their textures. Keep them next to the scene or point MaxLens to their folder.
 

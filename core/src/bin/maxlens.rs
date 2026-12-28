@@ -73,7 +73,7 @@ fn measure() {
     }); });
 }
 
-/// maxlens convert <in> <out dir> <formats,comma> [metres per unit]
+/// maxlens convert <in> <out dir> <formats,comma> [metres per unit] [metres per unit of OBJ and PLY]
 fn convert(a: &[String]) {
     use maxcore::{export::*, locate};
     let t = std::time::Instant::now();
@@ -81,7 +81,7 @@ fn convert(a: &[String]) {
     let mut s = match open(p) { Ok(s) => s, Err(e) => { eprintln!("error: {e}"); std::process::exit(1) } };
     let t1 = t.elapsed();
     let n = locate::attach(&mut s, p, &[]);
-    let o = Options { unit: a.get(3).and_then(|v| v.parse().ok()).or(s.unit).unwrap_or(if matches!(s.format, "max" | "3ds") { 0.0254 } else { 1. }), ..Default::default() };
+    let o = Options { unit: a.get(3).and_then(|v| v.parse().ok()).or(s.unit).unwrap_or(if matches!(s.format, "max" | "3ds") { 0.0254 } else { 1. }), flat: a.get(4).and_then(|v| v.parse().ok()), ..Default::default() };
     let stem = p.file_stem().unwrap().to_string_lossy();
     let tris: usize = s.nodes.iter().filter_map(|n| n.mesh).map(|m| s.meshes[m].tri.tri_count()).sum();
     println!("{} v{} nodes {} meshes {} tris {} materials {} textures {}/{} parsed in {:?}", stem, s.version, s.nodes.len(), s.meshes.len(), tris, s.materials.len(), n, s.textures.len(), t1);

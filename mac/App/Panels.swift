@@ -238,6 +238,8 @@ struct OptionsForm: View {
     var body: some View {
         Form {
             Picker(L("Eje vertical", "Up axis"), selection: $model.up) { Text(L("El habitual de cada formato", "Usual for each format")).tag(0); Text("Y").tag(1); Text("Z").tag(2) }
+            Picker(L("Unidad de OBJ y PLY", "Unit of OBJ and PLY"), selection: $model.flat) { Text(L("Automática", "Automatic")).tag(0.0); ForEach(SceneUnit.all) { Text($0.name).tag($0.metres) } }
+                .help(L("Estos formatos no dicen su unidad. Automática: se conservan los números de STL, 3MF, OBJ y PLY; el resto sale en metros.", "These formats do not say their unit. Automatic: the numbers of STL, 3MF, OBJ and PLY are kept; the rest comes out in metres."))
             Toggle(L("Incluir texturas", "Include textures"), isOn: $model.textures)
             Toggle(L("Incluir objetos ocultos", "Include hidden objects"), isOn: $model.includeHidden)
             LabeledContent(L("Guardar en", "Save in")) {

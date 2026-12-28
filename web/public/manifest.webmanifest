@@ -3,7 +3,7 @@
   "id": "./",
   "name": "MaxLens",
   "short_name": "MaxLens",
-  "description": "View and convert 3ds Max .max files and other 3D formats, without 3ds Max.",
+  "description": "View and convert .max files and other 3D formats.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
