@@ -135,7 +135,7 @@ ${INPUTS.map(f => `  <tr><th scope="row">${f === 'glb' ? 'GLB, glTF' : name(f)}<
 </section>
 
 <section class="two">
-  <div id="donate" class="donate"><h2>${t.donate.h2}</h2><p>${t.donate.p}</p>${DONATE ? `<p><a class="btn" href="${esc(DONATE)}"${DONATE[0] === '#' ? '' : ' rel="noopener"'}>${t.donate.cta}</a></p>` : ''}<p class="note">${t.donate.help} <a href="${CODE}/issues/new">${t.donate.report}</a></p></div>
+  <div id="donate" class="donate"><h2>${t.donate.h2}</h2>${DONATE ? `<p>${t.donate.p}</p><p><a class="btn" href="${esc(DONATE)}"${DONATE[0] === '#' ? '' : ' rel="noopener"'}>${t.donate.cta}</a></p><p class="note">${t.donate.help} <a href="${CODE}/issues/new">${t.donate.report}</a></p>` : `<p>${t.donate.plain}</p><p><a class="more" href="${CODE}/issues/new">${t.donate.report}</a></p>`}</div>
   <div><h2>${t.free.h2}</h2><p>${t.free.p}</p><p><a class="more" href="${CODE}">${t.free.link}</a></p></div>
 </section>
 
