@@ -14,6 +14,7 @@ struct Format: Identifiable, Hashable {
         Format(id: "obj", use: L("Compatible con casi todo", "Works almost everywhere")),
         Format(id: "usdz", use: L("iPhone, iPad y Vista Rápida", "iPhone, iPad and Quick Look")),
         Format(id: "stl", use: L("Impresión 3D (en milímetros)", "3D printing (millimetres)")),
+        Format(id: "3mf", use: L("Impresión 3D con piezas y colores", "3D printing, with parts and colours")),
         Format(id: "ply", use: L("Mallas con color, escaneos", "Coloured meshes, scans")),
     ]
 }

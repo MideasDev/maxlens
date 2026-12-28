@@ -6,7 +6,7 @@
 #   ./build.sh quick    Apple silicon only, faster
 set -euo pipefail
 cd "$(dirname "$0")"
-MODE=${1:-release}; VERSION=1.3.0; MIN=14.0
+MODE=${1:-release}; VERSION=1.4.0; MIN=14.0
 if [ "$MODE" = quick ]; then ARCHS="arm64"; PROFILE=quick; else ARCHS="arm64 x86_64"; PROFILE=release; fi
 OUT=../dist; B=../build/mac-$MODE; APP="$OUT/MaxLens.app"
 mkdir -p "$B" "$OUT"

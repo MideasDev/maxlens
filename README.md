@@ -4,7 +4,7 @@ View and convert 3ds Max `.max` scenes without 3ds Max, along with 3DS, FBX, OBJ
 
 ![A toy car opened in MaxLens, with the scene panel and the export formats](docs/screenshot.png)
 
-- **Convert** to GLB, FBX, OBJ, USDZ, STL and PLY, one file or whole folders at a time.
+- **Convert** to GLB, FBX, OBJ, USDZ, STL, PLY and 3MF, one file or whole folders at a time.
 - **Look inside** with materials and textures, wireframe, a height cut for interiors, and an object tree.
 - **Private:** files are read on your own device and never uploaded.
 - **Honest:** a Fidelity panel lists whatever was approximated or could not be rebuilt in each scene.
@@ -67,6 +67,8 @@ core/target/release/maxlens convert scene.max output/ glb,fbx 0.0254
 | `.stl`, `.ply` | Binary and text. PLY vertex colours |
 | `.glb`, `.gltf` | glTF 2.0, including Draco and Meshopt compression, skins and morph targets in the saved pose |
 | `.3mf` | Components, colours, materials and textures, beam lattices, production files. Filament colours, painted areas and helper volumes from Bambu Studio, OrcaSlicer, PrusaSlicer and Cura |
+
+3MF files are written in millimetres, with a scene as one object made of parts, its colours and its textures.
 
 The contents decide the format, not the extension. OBJ, STL and PLY do not say which axis points up: MaxLens assumes the usual one and lets you change it.
 

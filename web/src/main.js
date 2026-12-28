@@ -34,7 +34,7 @@ const core = (job, args = {}, transfer = []) => new Promise((yes, no) => { waiti
 // ------------------------------------------------------------- state
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('maxlens.' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('maxlens.' + k, JSON.stringify(v)) } catch { /* private mode */ } } }
 const METRES = { in: 0.0254, mm: 0.001, cm: 0.01, m: 1, ft: 0.3048 }
-const FORMATS = ['glb', 'fbx', 'obj', 'usdz', 'stl', 'ply']
+const FORMATS = ['glb', 'fbx', 'obj', 'usdz', 'stl', '3mf', 'ply']
 const opt = { formats: store.get('formats', ['glb']), up: 0, textures: true, hidden: false }
 const files = [] // { id, name, file, scene, info, error, manual, unit, have, lacks }
 const MODEL = /\.(max|3ds|fbx|obj|stl|ply|glb|gltf|3mf)$/i, SIDE = /\.(mtl|bin)$/i

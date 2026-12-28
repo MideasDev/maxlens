@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 MaxLens contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Writers: GLB, FBX, OBJ, USDZ, STL and PLY.
+//! Writers: GLB, FBX, OBJ, USDZ, STL, PLY and 3MF.
 use crate::build::*;
 use crate::images::*;
 use crate::math::*;
 use crate::mesh::Group;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write;
+use std::io::Write as _;
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -46,6 +47,7 @@ pub fn export(s: &Scene, fmt: &str, stem: &str, o: &Options) -> Result<Files, St
         "usdz" => vec![(format!("{stem}.usdz"), usdz(s, o))],
         "stl" => vec![(format!("{stem}.stl"), stl(s, o))],
         "ply" => vec![(format!("{stem}.ply"), ply(s, o))],
+        "3mf" => vec![(format!("{stem}.3mf"), tmf(s, stem, o))],
         _ => return Err("format".into()),
     };
     if !s.nodes.iter().enumerate().any(|(i, n)| n.mesh.is_some() && wanted(s, o, i)) { return Err("nothing".into()) }
@@ -395,26 +397,30 @@ fn ply(s: &Scene, o: &Options) -> Vec<u8> {
 
 // ---------------------------------------------------------------- ZIP (stored)
 
-pub fn zip(files: &[(String, Vec<u8>)], align: usize) -> Vec<u8> {
+pub fn zip(files: &[(String, Vec<u8>)], align: usize) -> Vec<u8> { pack(files, align, false) }
+/// `squeeze` compresses the text files.
+fn pack(files: &[(String, Vec<u8>)], align: usize, squeeze: bool) -> Vec<u8> {
     let mut b: Vec<u8> = vec![];
     let mut dir = vec![];
     for (n, d) in files {
         let mut crc = flate2::Crc::new();
         crc.update(d);
+        let small = (squeeze && d.starts_with(b"<")).then(|| { let mut e = flate2::write::DeflateEncoder::new(vec![], flate2::Compression::new(4)); e.write_all(d).and_then(|_| e.finish()).unwrap_or_default() }).filter(|c| !c.is_empty() && c.len() < d.len());
+        let (body, method) = match &small { Some(c) => (c, 8), None => (d, 0) };
         let off = b.len();
         let mut pad = 0;
         if align > 1 { let e = off + 30 + n.len(); pad = (align - e % align) % align; if pad > 0 && pad < 4 { pad += align } }
         let head = |v: &mut Vec<u8>| {
             v.extend(0x0800u16.to_le_bytes()); // UTF-8 names
-            v.extend([0, 0, 0, 0, 0x21, 0x5A]);
+            v.extend([method, 0, 0, 0, 0x21, 0x5A]);
             v.extend(crc.sum().to_le_bytes());
-            v.extend((d.len() as u32).to_le_bytes()); v.extend((d.len() as u32).to_le_bytes());
+            v.extend((body.len() as u32).to_le_bytes()); v.extend((d.len() as u32).to_le_bytes());
             v.extend((n.len() as u16).to_le_bytes());
         };
         b.extend([0x50, 0x4B, 3, 4, 20, 0]); head(&mut b);
         b.extend((pad as u16).to_le_bytes()); b.extend(n.as_bytes());
         if pad > 0 { b.extend(0x1986u16.to_le_bytes()); b.extend(((pad - 4) as u16).to_le_bytes()); b.extend(vec![0; pad - 4]) }
-        b.extend(d);
+        b.extend(body);
         dir.extend([0x50u8, 0x4B, 1, 2, 20, 0, 20, 0]); head(&mut dir);
         dir.extend([0; 12]);
         dir.extend((off as u32).to_le_bytes()); dir.extend(n.as_bytes());
@@ -425,6 +431,151 @@ pub fn zip(files: &[(String, Vec<u8>)], align: usize) -> Vec<u8> {
     for _ in 0..2 { b.extend((files.len() as u16).to_le_bytes()) }
     b.extend((dir.len() as u32).to_le_bytes()); b.extend(st.to_le_bytes()); b.extend([0, 0]);
     b
+}
+
+// ---------------------------------------------------------------- 3MF
+
+fn xml(s: &str) -> String {
+    let mut o = String::new();
+    for c in s.chars() { match c { '&' => o.push_str("&amp;"), '<' => o.push_str("&lt;"), '>' => o.push_str("&gt;"), '"' => o.push_str("&quot;"), c if (c as u32) < 32 => o.push(' '), c => o.push(c) } }
+    o
+}
+fn hex(c: [f64; 3], a: f64) -> String {
+    let b = c.map(|v| (v.clamp(0., 1.).powf(1. / 2.2) * 255.).round() as u8);
+    let mut s = format!("#{:02X}{:02X}{:02X}", b[0], b[1], b[2]);
+    if a < 0.998 { let _ = write!(s, "{:02X}", (a.clamp(0., 1.) * 255.).round() as u8); }
+    s
+}
+/// Entries of a property group, each one written once.
+#[derive(Default)]
+struct Pool<K> { of: HashMap<K, u32>, text: String }
+impl<K: std::hash::Hash + Eq> Pool<K> {
+    fn add(&mut self, k: K, f: impl FnOnce(&mut String)) -> u32 { let n = self.of.len() as u32; let t = &mut self.text; *self.of.entry(k).or_insert_with(|| { f(t); n }) }
+}
+
+/// Millimetres and Z up, as slicers expect. A scene goes in as one object made of parts, so that it stays
+/// together on the print bed; what came from a 3MF keeps its separate objects.
+fn tmf(s: &Scene, stem: &str, o: &Options) -> Vec<u8> {
+    let root = Mat::scale([o.unit * 1000.; 3]).mul(if o.y_up.unwrap_or(false) { &Y_UP } else { &Mat::ID });
+    let (mut cache, mut tf) = (Cache::default(), TexFiles::new());
+    // Resource numbers: 1 plain materials, 2 vertex colours, 3 metals, then three for each picture, and the objects.
+    let mut plain: Pool<usize> = Pool::default();
+    let mut shine = String::new();
+    let mut metal = false;
+    let mut colours: Pool<String> = Pool::default();
+    struct Picture { id: usize, file: String, tile: [&'static str; 2], tint: Option<String>, uv: Pool<[u32; 2]> }
+    let mut pictures: Vec<Picture> = vec![];
+    let mut picture_of: HashMap<usize, Option<usize>> = HashMap::new();
+    let first = 4 + 3 * s.materials.len();
+    let mut objects = String::new();
+    let mut made: HashMap<(usize, [u32; 9]), usize> = HashMap::new();
+    let mut next = first;
+    let mut parts: std::collections::BTreeMap<usize, Vec<(usize, V3)>> = Default::default();
+    for (i, n) in s.nodes.iter().enumerate() {
+        let Some(mi) = n.mesh.filter(|_| wanted(s, o, i)) else { continue };
+        let (m, w) = (&s.meshes[mi], root.mul(&n.world));
+        // Copies that only differ in where they are share their mesh.
+        let key = (mi, std::array::from_fn(|k| (w.0[k / 3][k % 3] as f32 + 0.).to_bits()));
+        let at = w.col(3);
+        let id = match made.get(&key) { Some(id) => *id, None => {
+            let flip = w.det() < 0.;
+            let (mut v, mut t) = (String::new(), String::new());
+            let mut weld: HashMap<[u32; 3], u32> = HashMap::new();
+            let ix: Vec<u32> = m.tri.pos.iter().map(|p| {
+                let q = w.dir(p.map(|c| c as f64)).map(|c| c as f32 + 0.);
+                let n = weld.len() as u32;
+                *weld.entry(q.map(f32::to_bits)).or_insert_with(|| { let _ = writeln!(v, "<vertex x=\"{}\" y=\"{}\" z=\"{}\"/>", q[0], q[1], q[2]); n })
+            }).collect();
+            let tint = m.tri.col.as_ref().filter(|_| s.colors);
+            let mut own: Option<(usize, u32)> = None;
+            for (g, mi) in m.tri.groups.iter().zip(&m.mats) {
+                let q = &s.materials[*mi];
+                let c = s.factor(q);
+                let pic = picture_of.entry(*mi).or_insert_with(|| {
+                    let uv = m.tri.uv.is_some() && o.textures;
+                    let i = if uv { s.prepare(q, &mut cache).base } else { None }?;
+                    let r = q.base.as_ref().or(q.alpha.as_ref());
+                    let tile = |k: usize| r.map_or("wrap", |r| if r.mirror[k] { "mirror" } else if r.wrap[k] { "wrap" } else { "clamp" });
+                    let white = c.iter().all(|c| *c > 0.996) && q.opacity > 0.998;
+                    pictures.push(Picture { id: 4 + 3 * pictures.len(), file: tf.add(&i, &hint(s, r, "")), tile: [tile(0), tile(1)], tint: (!white).then(|| hex(c, q.opacity)), uv: Pool::default() });
+                    Some(pictures.len() - 1)
+                }).filter(|_| m.tri.uv.is_some());
+                let flat = plain.of.get(mi).copied();
+                // The property of every corner.
+                let mut look = |i: u32| -> (usize, u32) {
+                    let i = i as usize;
+                    if let Some(p) = pic {
+                        let (p, u) = (&mut pictures[p], m.tri.uv.as_ref().unwrap()[i]);
+                        let k = p.uv.add(u.map(|c| (c + 0.).to_bits()), |t| { let _ = writeln!(t, "<m:tex2coord u=\"{}\" v=\"{}\"/>", u[0], u[1]); });
+                        return (if p.tint.is_some() { p.id + 2 } else { p.id + 1 }, k);
+                    }
+                    if let Some(t) = tint { let h = hex([0, 1, 2].map(|k| c[k] * t[i][k] as f64), q.opacity); return (2, colours.add(h.clone(), |t| { let _ = writeln!(t, "<m:color color=\"{h}\"/>"); })) }
+                    (1, flat.unwrap_or_else(|| plain.add(*mi, |t| { let _ = writeln!(t, "<base name=\"{}\" displaycolor=\"{}\"/>", xml(&q.name), hex(c, q.opacity)); let _ = writeln!(shine, "<m:pbmetallic name=\"{}\" metallicness=\"{}\" roughness=\"{}\"/>", xml(&q.name), num(q.metallic.clamp(0., 1.)), num(q.roughness.clamp(0., 1.))); metal |= q.metallic > 0.01 || q.roughness < 0.5; })))
+                };
+                for f in g.idx.chunks_exact(3) {
+                    let f = if flip { [f[0], f[2], f[1]] } else { [f[0], f[1], f[2]] };
+                    let a = f.map(|i| ix[i as usize]);
+                    if a[0] == a[1] || a[1] == a[2] || a[0] == a[2] { continue }
+                    let p = f.map(&mut look);
+                    let d = *own.get_or_insert(p[0]);
+                    let _ = write!(t, "<triangle v1=\"{}\" v2=\"{}\" v3=\"{}\"", a[0], a[1], a[2]);
+                    let same = p[0] == p[1] && p[0] == p[2];
+                    if !same || p[0] != d {
+                        if p[0].0 != d.0 { let _ = write!(t, " pid=\"{}\"", p[0].0); }
+                        let _ = write!(t, " p1=\"{}\"", p[0].1);
+                        if !same { let _ = write!(t, " p2=\"{}\" p3=\"{}\"", p[1].1, p[2].1); }
+                    }
+                    t.push_str("/>\n");
+                }
+            }
+            // Nothing left after joining equal points.
+            let Some(d) = own else { continue };
+            next += 1;
+            let _ = write!(objects, "<object id=\"{}\" type=\"model\" name=\"{}\" pid=\"{}\" pindex=\"{}\">\n<mesh>\n<vertices>\n{v}</vertices>\n<triangles>\n{t}</triangles>\n</mesh>\n</object>\n", next - 1, xml(&n.name), d.0, d.1);
+            made.insert(key, next - 1);
+            next - 1
+        } };
+        let mut top = 0;
+        if s.format == "3mf" { top = i; while let Some(p) = s.nodes[top].parent { top = p } }
+        parts.entry(top).or_default().push((id, at));
+    }
+    let place = |p: V3| if p == [0.; 3] { String::new() } else { format!(" transform=\"1 0 0 0 1 0 0 0 1 {} {} {}\"", num(p[0]), num(p[1]), num(p[2])) };
+    let mut build = String::new();
+    for (top, l) in &parts {
+        if let [(id, at)] = l[..] { let _ = writeln!(build, "<item objectid=\"{id}\"{}/>", place(at)); continue }
+        let name = if s.format == "3mf" { &s.nodes[*top].name } else { stem };
+        let _ = write!(objects, "<object id=\"{next}\" type=\"model\" name=\"{}\">\n<components>\n", xml(name));
+        for (id, at) in l { let _ = writeln!(objects, "<component objectid=\"{id}\"{}/>", place(*at)); }
+        objects.push_str("</components>\n</object>\n");
+        let _ = writeln!(build, "<item objectid=\"{next}\"/>");
+        next += 1;
+    }
+    let mut res = String::new();
+    if metal { let _ = write!(res, "<m:pbmetallicdisplayproperties id=\"3\">\n{shine}</m:pbmetallicdisplayproperties>\n"); }
+    if !plain.of.is_empty() { let _ = write!(res, "<basematerials id=\"1\"{}>\n{}</basematerials>\n", if metal { " displaypropertiesid=\"3\"" } else { "" }, plain.text); }
+    if !colours.of.is_empty() { let _ = write!(res, "<m:colorgroup id=\"2\">\n{}</m:colorgroup>\n", colours.text); }
+    let kind = |f: &str| if f.ends_with(".png") { "png" } else { "jpeg" };
+    for (k, p) in pictures.iter().enumerate() {
+        let _ = write!(res, "<m:texture2d id=\"{}\" path=\"/3D/Textures/{}\" contenttype=\"image/{}\" tilestyleu=\"{}\" tilestylev=\"{}\"/>\n<m:texture2dgroup id=\"{}\" texid=\"{0}\">\n{}</m:texture2dgroup>\n", p.id, xml(&p.file), kind(&p.file), p.tile[0], p.tile[1], p.id + 1, p.uv.text);
+        // A tinted picture is multiplied by a colour of its own.
+        if let Some(t) = &p.tint {
+            let own = next + k;
+            let _ = write!(res, "<m:colorgroup id=\"{own}\">\n<m:color color=\"{t}\"/>\n</m:colorgroup>\n<m:multiproperties id=\"{}\" pids=\"{own} {}\" blendmethods=\"multiply\">\n", p.id + 2, p.id + 1);
+            for i in 0..p.uv.of.len() { let _ = writeln!(res, "<m:multi pindices=\"0 {i}\"/>"); }
+            res.push_str("</m:multiproperties>\n");
+        }
+    }
+    let head = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+    let model = format!("{head}<model unit=\"millimeter\" xml:lang=\"en-US\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\" xmlns:m=\"http://schemas.microsoft.com/3dmanufacturing/material/2015/02\">\n<metadata name=\"Title\">{}</metadata>\n<metadata name=\"Application\">MaxLens</metadata>\n<resources>\n{res}{objects}</resources>\n<build>\n{build}</build>\n</model>\n", xml(stem));
+    let rel = |l: String| format!("{head}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">{l}</Relationships>").into_bytes();
+    let mut f = vec![
+        ("[Content_Types].xml".to_string(), format!("{head}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"model\" ContentType=\"application/vnd.ms-package.3dmanufacturing-3dmodel+xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpg\" ContentType=\"image/jpeg\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/></Types>").into_bytes()),
+        ("_rels/.rels".to_string(), rel("<Relationship Target=\"/3D/3dmodel.model\" Id=\"rel0\" Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/>".into())),
+        ("3D/3dmodel.model".to_string(), model.into_bytes()),
+    ];
+    if !tf.files.is_empty() { f.push(("3D/_rels/3dmodel.model.rels".into(), rel(tf.files.iter().enumerate().map(|(i, x)| format!("<Relationship Target=\"/3D/Textures/{}\" Id=\"tex{i}\" Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dtexture\"/>", xml(&x.0))).collect()))) }
+    f.extend(tf.files.into_iter().map(|x| (format!("3D/Textures/{}", x.0), x.1)));
+    pack(&f, 1, true)
 }
 
 // ---------------------------------------------------------------- USDZ

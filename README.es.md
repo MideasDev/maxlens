@@ -6,7 +6,7 @@ Visor y conversor de escenas `.max` de 3ds Max, sin 3ds Max, y de archivos 3DS, 
 
 | Carpeta | Qué es |
 |---|---|
-| `core/` | Motor: lee todos los formatos, reconstruye geometría y materiales, exporta GLB, FBX, OBJ, USDZ, STL y PLY |
+| `core/` | Motor: lee todos los formatos, reconstruye geometría y materiales, exporta GLB, FBX, OBJ, USDZ, STL, PLY y 3MF |
 | `mac/` | App nativa (SwiftUI y SceneKit), vista previa y miniaturas del Finder |
 | `web/` | Versión web: el motor en WebAssembly, dentro del navegador |
 | `dist/` | Resultados listos para usar: `MaxLens.app` y `web/` |
@@ -68,6 +68,8 @@ core/target/release/maxlens convert escena.max salida/ glb,fbx 0.0254
 | `.stl`, `.ply` | Binario y texto. Color de vértice en PLY |
 | `.glb`, `.gltf` | glTF 2.0, incluidas las compresiones Draco y Meshopt, con personajes y formas en la pose guardada |
 | `.3mf` | Componentes, colores, materiales y texturas, celosías de barras y archivos de producción. Colores de filamento, zonas pintadas y volúmenes auxiliares de Bambu Studio, OrcaSlicer, PrusaSlicer y Cura |
+
+Los 3MF se escriben en milímetros, con la escena como un solo objeto hecho de piezas, sus colores y sus texturas.
 
 Decide el contenido, no la extensión. OBJ, STL y PLY no dicen qué eje es el vertical: se supone el habitual y se puede cambiar.
 

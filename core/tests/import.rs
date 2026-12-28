@@ -36,12 +36,12 @@ fn sample() -> Scene {
 fn what_is_written_reads_back_the_same() {
     let s = sample();
     let (b, area, n) = measure(&s);
-    for f in ["glb", "fbx", "obj", "stl", "ply"] { for up in [None, Some(true), Some(false)] {
+    for f in ["glb", "fbx", "obj", "stl", "ply", "3mf"] { for up in [None, Some(true), Some(false)] {
         let files = export(&s, f, "t", &Options { unit: 0.01, y_up: up, ..Default::default() }).unwrap();
         let side = files[1..].iter().cloned().collect();
         let r = load(&files[0].1, &Open { side, y_up: up, last: true }).unwrap_or_else(|e| panic!("{f}: {e}"));
-        // glTF is always Y up: asking for another axis turns the model on purpose.
-        if f == "glb" && up == Some(false) { continue }
+        // glTF is always Y up and 3MF always Z up: asking for another axis turns the model on purpose.
+        if (f == "glb" && up == Some(false)) || (f == "3mf" && up == Some(true)) { continue }
         assert_eq!(r.format, f);
         let (rb, ra, rn) = measure(&r);
         near(&rb, &b, 2e-6);
@@ -49,8 +49,10 @@ fn what_is_written_reads_back_the_same() {
         if f != "stl" && f != "ply" {
             let m = &r.materials[0];
             assert_eq!((r.materials.len(), m.name.as_str()), (1, "Red"), "{f}");
-            near(&m.color, &[0.8, 0.1, 0.05], 1e-5);
-            assert!((m.opacity - 0.5).abs() < 1e-5 && (m.roughness - 0.3).abs() < 0.02, "{f}: {} {}", m.opacity, m.roughness);
+            // 3MF colours have eight bits.
+            let e = if f == "3mf" { 5e-3 } else { 1e-5 };
+            near(&m.color, &[0.8, 0.1, 0.05], e);
+            assert!((m.opacity - 0.5).abs() < e && (m.roughness - 0.3).abs() < 0.02, "{f}: {} {}", m.opacity, m.roughness);
         }
         if f == "fbx" || f == "glb" { let p = r.nodes.iter().position(|n| n.name == "Parent").unwrap(); assert_eq!(r.nodes.iter().find(|n| n.name == "Child").unwrap().parent, Some(p), "{f}") }
     } }
@@ -235,6 +237,37 @@ fn a_3mf_with_components_colours_and_another_part() {
     assert!((m("Red & shiny").color[0] - 1.).abs() < 1e-9 && (m("Blue").opacity - 128. / 255.).abs() < 1e-9);
     let c = s.meshes[0].tri.col.as_ref().unwrap();
     assert!(c.contains(&[0.; 3]) && c.contains(&[1.; 3]));
+}
+
+#[test]
+fn a_3mf_with_a_tinted_picture_and_shared_copies() {
+    let mut s = sample();
+    let mut png = std::io::Cursor::new(vec![]);
+    image::RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 50])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    s.textures.push("wood & co.png".into());
+    s.images.push(Some(png.into_inner()));
+    s.materials.push(Material { name: "Wood".into(), color: [0.5, 1., 1.], base: Some(TexRef { wrap: [false, true], mirror: [false, true], ..TexRef::new(0) }), ..Default::default() });
+    let n = s.meshes[0].tri.groups.len();
+    s.meshes[0].tri.uv = Some(s.meshes[0].tri.pos.iter().map(|p| [p[0], p[1]]).collect());
+    s.meshes[0].mats = (0..n).map(|i| (i == 0) as usize).collect();
+    // A third box, only moved, and a fourth one that is hidden.
+    let w = Mat::translate([0., 0., 40.]).mul(&s.nodes[0].world);
+    for (name, hidden) in [("Copy", false), ("Hidden", true)] { let l = s.nodes[0].class.clone(); s.nodes.push(Node { name: name.into(), parent: None, local: w, world: w, kind: Kind::Mesh, class: l, modifiers: vec![], layer: String::new(), hidden, wire: [0; 3], mesh: Some(0), lines: vec![], camera: None, light: None, issues: vec![] }) }
+    let d = export(&s, "3mf", "a < b", &Options { unit: 0.01, ..Default::default() }).unwrap().remove(0).1;
+    let r = open(&d).unwrap();
+    let (a, b) = (measure(&s), measure(&r));
+    near(&a.0, &b.0, 2e-6);
+    assert_eq!((a.2, r.meshes.len(), r.nodes.len(), r.nodes[0].name.as_str()), (b.2, 2, 4, "a < b"));
+    // The wood is only there when some group of the box uses it.
+    let m = r.materials.iter().find(|m| m.base.is_some()).unwrap();
+    near(&m.color, &[0.5, 1., 1.], 5e-3);
+    let t = m.base.as_ref().unwrap();
+    assert_eq!((t.wrap, t.mirror, r.images[t.tex].is_some()), ([false, true], [false, true], true));
+    // Coming from a 3MF, separate objects stay separate.
+    let again = open(&export(&r, "3mf", "t", &Options { unit: r.unit.unwrap(), ..Default::default() }).unwrap()[0].1).unwrap();
+    near(&measure(&again).0, &a.0, 4e-6);
+    assert_eq!(again.nodes[0].name, "a < b");
+    if let Ok(p) = std::env::var("KEEP_3MF") { std::fs::write(p, d).unwrap() }
 }
 
 #[test]
