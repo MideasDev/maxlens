@@ -36,7 +36,7 @@ export const TEXT = {
     ] },
     donate: { plain: 'It has no ads and does not collect your files. The best way to help right now is to tell us about a file that does not open.', h2: 'Free, and it should stay that way', p: 'MaxLens has no ads and does not collect your files. If it saved you an afternoon, a small donation pays for the next format.', cta: 'Make a donation', help: 'You can also help by reporting a file that does not open.', report: 'Report a file' },
     end: { h2: 'Got an old scene somewhere?', cta: 'Open it now' },
-    foot: { mark: '3ds Max is a trademark of Autodesk, Inc. MaxLens is not affiliated with or endorsed by Autodesk.', tools: 'More free tools at ToucanKit', code: 'Source code' },
+    foot: { mark: '3ds Max is a trademark of Autodesk, Inc. MaxLens is not affiliated with or endorsed by Autodesk.', tools: 'More free tools at ToucanKit', code: 'Source code', by: 'Developed by:' },
     lost: { h1: 'There is nothing here', back: 'Go to MaxLens' },
   },
   es: {
@@ -64,7 +64,7 @@ export const TEXT = {
     ] },
     donate: { plain: 'No lleva anuncios ni recoge tus archivos. Ahora mismo, la mejor ayuda es contarnos qué archivo no se abre.', h2: 'Es gratis, y así debería seguir', p: 'MaxLens no lleva anuncios ni recoge tus archivos. Si te ha ahorrado una tarde, una pequeña donación paga el próximo formato.', cta: 'Hacer una donación', help: 'También ayudas si nos cuentas qué archivo no se abre.', report: 'Avisar de un archivo' },
     end: { h2: '¿Tienes una escena antigua guardada?', cta: 'Ábrela ahora' },
-    foot: { mark: '3ds Max es una marca de Autodesk, Inc. MaxLens no está afiliado a Autodesk ni cuenta con su respaldo.', tools: 'Más herramientas gratis en ToucanKit', code: 'Código fuente' },
+    foot: { mark: '3ds Max es una marca de Autodesk, Inc. MaxLens no está afiliado a Autodesk ni cuenta con su respaldo.', tools: 'Más herramientas gratis en ToucanKit', code: 'Código fuente', by: 'Desarrollado por:' },
     lost: { h1: 'Aquí no hay nada', back: 'Ir a MaxLens' },
   },
   pt: {
@@ -92,7 +92,7 @@ export const TEXT = {
     ] },
     donate: { plain: 'Não tem anúncios nem coleta seus arquivos. Agora, a melhor ajuda é nos contar qual arquivo não abre.', h2: 'É grátis, e deveria continuar assim', p: 'O MaxLens não tem anúncios nem coleta seus arquivos. Se ele poupou uma tarde sua, uma pequena doação paga o próximo formato.', cta: 'Fazer uma doação', help: 'Você também ajuda contando qual arquivo não abre.', report: 'Avisar sobre um arquivo' },
     end: { h2: 'Tem uma cena antiga guardada?', cta: 'Abra agora' },
-    foot: { mark: '3ds Max é uma marca da Autodesk, Inc. O MaxLens não é afiliado à Autodesk nem endossado por ela.', tools: 'Mais ferramentas grátis no ToucanKit', code: 'Código-fonte' },
+    foot: { mark: '3ds Max é uma marca da Autodesk, Inc. O MaxLens não é afiliado à Autodesk nem endossado por ela.', tools: 'Mais ferramentas grátis no ToucanKit', code: 'Código-fonte', by: 'Desenvolvido por:' },
     lost: { h1: 'Não há nada aqui', back: 'Ir para o MaxLens' },
   },
   fr: {
@@ -120,7 +120,7 @@ export const TEXT = {
     ] },
     donate: { plain: 'Pas de publicité, et vos fichiers ne sont pas collectés. Pour l’instant, la meilleure aide est de signaler un fichier qui ne s’ouvre pas.', h2: 'C’est gratuit, et cela devrait le rester', p: 'MaxLens n’affiche pas de publicité et ne collecte pas vos fichiers. S’il vous a épargné un après-midi, un petit don finance le prochain format.', cta: 'Faire un don', help: 'Vous pouvez aussi aider en signalant un fichier qui ne s’ouvre pas.', report: 'Signaler un fichier' },
     end: { h2: 'Une vieille scène dort quelque part ?', cta: 'Ouvrez-la maintenant' },
-    foot: { mark: '3ds Max est une marque d’Autodesk, Inc. MaxLens n’est ni affilié à Autodesk ni approuvé par Autodesk.', tools: 'D’autres outils gratuits sur ToucanKit', code: 'Code source' },
+    foot: { mark: '3ds Max est une marque d’Autodesk, Inc. MaxLens n’est ni affilié à Autodesk ni approuvé par Autodesk.', tools: 'D’autres outils gratuits sur ToucanKit', code: 'Code source', by: 'Développé par :' },
     lost: { h1: 'Il n’y a rien ici', back: 'Aller à MaxLens' },
   },
   de: {
@@ -148,7 +148,7 @@ export const TEXT = {
     ] },
     donate: { plain: 'Es zeigt keine Werbung und sammelt Ihre Dateien nicht. Im Moment helfen Sie am meisten, wenn Sie eine Datei melden, die sich nicht öffnen lässt.', h2: 'Kostenlos, und so soll es bleiben', p: 'MaxLens zeigt keine Werbung und sammelt Ihre Dateien nicht. Wenn es Ihnen einen Nachmittag erspart hat, finanziert eine kleine Spende das nächste Format.', cta: 'Spenden', help: 'Sie helfen auch, wenn Sie eine Datei melden, die sich nicht öffnen lässt.', report: 'Datei melden' },
     end: { h2: 'Liegt noch irgendwo eine alte Szene?', cta: 'Jetzt öffnen' },
-    foot: { mark: '3ds Max ist eine Marke von Autodesk, Inc. MaxLens ist weder mit Autodesk verbunden noch von Autodesk unterstützt.', tools: 'Weitere kostenlose Werkzeuge bei ToucanKit', code: 'Quellcode' },
+    foot: { mark: '3ds Max ist eine Marke von Autodesk, Inc. MaxLens ist weder mit Autodesk verbunden noch von Autodesk unterstützt.', tools: 'Weitere kostenlose Werkzeuge bei ToucanKit', code: 'Quellcode', by: 'Entwickelt von:' },
     lost: { h1: 'Hier ist nichts', back: 'Zu MaxLens' },
   },
 }

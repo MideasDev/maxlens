@@ -149,6 +149,7 @@ ${INPUTS.map(f => `  <tr><th scope="row">${f === 'glb' ? 'GLB, glTF' : name(f)}<
 <footer>
   <p class="links">${DONATE ? `<a href="${esc(DONATE)}">${t.donate.cta}</a>` : ''}<a href="${CODE}">${t.foot.code}</a><a href="${TOOLS[l]}">${t.foot.tools}</a></p>
   <nav class="langs" aria-label="${t.language}">${Object.entries(LANGS).map(([k, n]) => `<a href="${url(k)}" lang="${k}" hreflang="${k}"${k === l ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>
+  <p>${t.foot.by} <a href="https://www.elalmacendeideas.es/">elalmacendeideas.es</a></p>
   <p class="fine">${t.foot.mark}</p>
 </footer>
 </body>
