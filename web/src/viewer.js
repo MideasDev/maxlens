@@ -9,6 +9,7 @@ export const DIRS = { iso: [0.75, 0.55, 1], front: [0, 0, 1], back: [0, 0, -1], 
 export class Viewer {
   constructor(canvas, onPick) {
     this.canvas = canvas
+    this.covered = () => 0
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false })
     this.r.toneMapping = THREE.NoToneMapping
     this.r.localClippingEnabled = true
@@ -41,7 +42,8 @@ export class Viewer {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight
     if (!w || !h) return
     this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(w, h, false)
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.draw()
+    const free = h - Math.min(this.covered(), h * 0.35) // the model is framed above the toolbar, the scene still fills the canvas
+    this.camera.setViewOffset(w, free, 0, 0, w, h); this.draw()
   }
   draw() {
     if (this.queued) return

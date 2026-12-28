@@ -56,6 +56,7 @@ const pool = new Map() // texture files by lower-case name
 let active = null, tab = 'scene', picked, nextId = 1, busy = false
 const style = { look: 'look', mesh: false, cut: 1 }
 const viewer = new Viewer($('#view'), i => select(i))
+viewer.covered = () => $('#tools').offsetParent ? $('#stage').clientHeight - $('#tools').offsetTop : 0
 
 const stem = f => f.name.replace(MODEL, '')
 /** Files that only differ in their extension keep it. */
