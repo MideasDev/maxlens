@@ -14,7 +14,8 @@ final class ThumbnailProvider: QLThumbnailProvider {
                 let d = try MaxDocument(url: url)
                 DispatchQueue.main.async {
                     let s = min(size.width, size.height)
-                    let b = SceneBuilder(d, textures: false)
+                    // 3MF packages carry their pictures; those of other scenes are usually out of reach here.
+                    let b = SceneBuilder(d, textures: d.info.format == "3mf")
                     b.frame(nil, aspect: 1)
                     guard let i = b.render(size: CGSize(width: s * scale, height: s * scale)) else { done(nil, nil); return }
                     done(QLThumbnailReply(contextSize: CGSize(width: s, height: s)) { () -> Bool in i.draw(in: CGRect(x: 0, y: 0, width: s, height: s)); return true }, nil)

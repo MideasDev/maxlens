@@ -73,7 +73,7 @@ struct Root: View {
         VStack(spacing: 14) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
             Text(L("Suelta aquí tus archivos 3D", "Drop your 3D files here")).font(.title2.weight(.semibold))
-            Text(L("Escenas .max de 3ds Max, archivos 3DS, FBX, OBJ, STL, PLY y GLB, o carpetas enteras. Se abren y convierten en este Mac, sin subir nada.", "3ds Max .max scenes, 3DS, FBX, OBJ, STL, PLY and GLB files, or whole folders. They open and convert on this Mac, without uploading anything.")).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
+            Text(L("Escenas .max de 3ds Max, archivos 3DS, FBX, OBJ, STL, PLY, GLB y 3MF, o carpetas enteras. Se abren y convierten en este Mac, sin subir nada.", "3ds Max .max scenes, 3DS, FBX, OBJ, STL, PLY, GLB and 3MF files, or whole folders. They open and convert on this Mac, without uploading anything.")).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
             Button(L("Abrir archivos…", "Open files…")) { model.choose() }.controlSize(.large).buttonStyle(.borderedProminent).padding(.top, 6)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }

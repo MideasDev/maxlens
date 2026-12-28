@@ -7,7 +7,7 @@ use maxcore::{export::*, import};
 fn damaged_files() {
     let Ok(dir) = std::env::var("MAXDIR") else { return };
     let limit: u64 = std::env::var("MAXN").ok().and_then(|n| n.parse().ok()).unwrap_or(40);
-    let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| ["max", "3ds", "fbx", "obj", "stl", "ply", "glb", "gltf"].iter().any(|x| e.eq_ignore_ascii_case(x)))).collect();
+    let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| ["max", "3ds", "fbx", "obj", "stl", "ply", "glb", "gltf", "3mf"].iter().any(|x| e.eq_ignore_ascii_case(x)))).collect();
     files.sort();
     std::panic::set_hook(Box::new(|_| {}));
     let bad = std::sync::Mutex::new(vec![]);

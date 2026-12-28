@@ -10,7 +10,7 @@ Python code of these projects, and it is distributed under the same licence for 
 - **FengLvv/io_scene_max**, GPL-2.0-or-later, by way of BlenderMax.
 
 The readers for the other formats were written for MaxLens from public descriptions of each one, and from the
-specifications of Khronos for glTF 2.0 and `EXT_meshopt_compression` and of the Draco bitstream.
+specifications of Khronos for glTF 2.0 and `EXT_meshopt_compression`, of the Draco bitstream, and of the 3MF Consortium for 3MF and its extensions.
 
 Libraries: `flate2`, `image` and their dependencies (MIT or Apache-2.0), `earcutr` (ISC), three.js (MIT, web only).
 

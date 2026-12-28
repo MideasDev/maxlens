@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Visor y conversor de escenas `.max` de 3ds Max, sin 3ds Max, y de archivos 3DS, FBX, OBJ, STL, PLY y GLB. Un solo motor en Rust, usado por la app de Mac y por la web.
+Visor y conversor de escenas `.max` de 3ds Max, sin 3ds Max, y de archivos 3DS, FBX, OBJ, STL, PLY, GLB y 3MF. Un solo motor en Rust, usado por la app de Mac y por la web.
 
 | Carpeta | Qué es |
 |---|---|
@@ -67,6 +67,7 @@ core/target/release/maxlens convert escena.max salida/ glb,fbx 0.0254
 | `.obj` | Con su `.mtl` y sus texturas. Color de vértice |
 | `.stl`, `.ply` | Binario y texto. Color de vértice en PLY |
 | `.glb`, `.gltf` | glTF 2.0, incluidas las compresiones Draco y Meshopt, con personajes y formas en la pose guardada |
+| `.3mf` | Componentes, colores, materiales y texturas, celosías de barras y archivos de producción. Colores de filamento, zonas pintadas y volúmenes auxiliares de Bambu Studio, OrcaSlicer, PrusaSlicer y Cura |
 
 Decide el contenido, no la extensión. OBJ, STL y PLY no dicen qué eje es el vertical: se supone el habitual y se puede cambiar.
 
@@ -83,6 +84,7 @@ Decide el contenido, no la extensión. OBJ, STL y PLY no dicen qué eje es el ve
 - No reconstruye partículas, proxies de V-Ray, referencias externas (XRef), superficies NURBS ni objetos de plugins sin malla guardada. La ficha «Fidelidad» indica qué falta en cada escena.
 - Puertas pivotantes y ventanas Awning son aproximadas; otros tipos de puertas y ventanas no se reconstruyen.
 - No lee todavía las texturas KTX2 de glTF. Las nubes de puntos no tienen superficies que convertir.
+- Los 3MF cifrados, o que solo llevan capas o funciones volumétricas, no tienen superficies que mostrar. Los volúmenes negativos no se restan.
 - USDZ no conserva el color de vértice.
 - macOS enseña FBX y GLB con su propia extensión, así que el Finder puede no mostrarlos.
 - Un `.max` no declara de forma fiable su unidad. Se supone pulgadas, el valor inicial de 3ds Max, y se puede cambiar.

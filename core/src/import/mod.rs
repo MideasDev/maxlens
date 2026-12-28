@@ -18,6 +18,8 @@ mod obj;
 mod ply;
 mod stl;
 mod tds;
+mod tmf;
+mod unzip;
 
 /// Turns Y-up coordinates into the Z-up ones used inside.
 pub(crate) const Z_UP: Mat = Mat([[1., 0., 0., 0.], [0., 0., -1., 0.], [0., 1., 0., 0.]]);
@@ -39,6 +41,7 @@ pub fn sniff(d: &[u8]) -> Option<&'static str> {
     if d.starts_with(b"Kaydara FBX Binary") { return Some("fbx") }
     if d.starts_with(b"ply\n") || d.starts_with(b"ply\r") || d.starts_with(b"ply ") { return Some("ply") }
     if d.starts_with(&[0x4D, 0x4D]) && d.len() >= 16 && u32::from_le_bytes([d[2], d[3], d[4], d[5]]) >= 16 { return Some("3ds") }
+    if tmf::is(d) { return Some("3mf") }
     if stl::is_binary(d) { return Some("stl") }
     let t = text(d);
     let head = &t[..t.len().min(1 << 20)];
@@ -63,6 +66,7 @@ pub fn load(d: &[u8], o: &Open) -> Result<Scene, String> {
         Some("fbx") => fbx::load(d),
         Some("ply") => ply::load(d, o),
         Some("3ds") => tds::load(d),
+        Some("3mf") => tmf::load(d),
         Some("stl") => stl::load(d, o),
         Some("obj") => obj::load(d, o),
         _ => Err("unknown".into()),

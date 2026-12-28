@@ -1,6 +1,6 @@
 # MaxLens
 
-View and convert 3ds Max `.max` scenes without 3ds Max, along with 3DS, FBX, OBJ, STL, PLY and GLB files. On the Mac and in the browser. [Español](README.es.md)
+View and convert 3ds Max `.max` scenes without 3ds Max, along with 3DS, FBX, OBJ, STL, PLY, GLB and 3MF files. On the Mac and in the browser. [Español](README.es.md)
 
 ![A toy car opened in MaxLens, with the scene panel and the export formats](docs/screenshot.png)
 
@@ -8,7 +8,7 @@ View and convert 3ds Max `.max` scenes without 3ds Max, along with 3DS, FBX, OBJ
 - **Look inside** with materials and textures, wireframe, a height cut for interiors, and an object tree.
 - **Private:** files are read on your own device and never uploaded.
 - **Honest:** a Fidelity panel lists whatever was approximated or could not be rebuilt in each scene.
-- **In Finder,** `.max` and `.3ds` files get thumbnails and a 3D preview with the space bar.
+- **In Finder,** `.max`, `.3ds` and `.3mf` files get thumbnails and a 3D preview with the space bar.
 
 One engine written in Rust does the reading and exporting. The Mac app links it natively and the web app runs it as WebAssembly.
 
@@ -66,6 +66,7 @@ core/target/release/maxlens convert scene.max output/ glb,fbx 0.0254
 | `.obj` | With its `.mtl` and textures. Vertex colours |
 | `.stl`, `.ply` | Binary and text. PLY vertex colours |
 | `.glb`, `.gltf` | glTF 2.0, including Draco and Meshopt compression, skins and morph targets in the saved pose |
+| `.3mf` | Components, colours, materials and textures, beam lattices, production files. Filament colours, painted areas and helper volumes from Bambu Studio, OrcaSlicer, PrusaSlicer and Cura |
 
 The contents decide the format, not the extension. OBJ, STL and PLY do not say which axis points up: MaxLens assumes the usual one and lets you change it.
 
@@ -84,6 +85,7 @@ Compared with 34 public scenes and their official glTF exports, 405 of 440 objec
 - Particles, V-Ray proxies, XRefs, NURBS and plug-in objects without a stored mesh are not rebuilt.
 - Pivot doors and awning windows are approximate. Other doors and windows are missing.
 - KTX2 textures in glTF files cannot be read yet. Point clouds have no surfaces to convert.
+- 3MF files that are encrypted, or that hold only slices or volumetric functions, have no surfaces to show. Negative volumes are not subtracted.
 - USDZ files do not keep vertex colours.
 - macOS handles FBX and GLB previews with its own extension, so Finder may not show them.
 - `.max` files do not reliably say which unit they use. MaxLens assumes inches, the 3ds Max default, and lets you change it.

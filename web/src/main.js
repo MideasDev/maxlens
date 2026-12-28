@@ -37,9 +37,9 @@ const METRES = { in: 0.0254, mm: 0.001, cm: 0.01, m: 1, ft: 0.3048 }
 const FORMATS = ['glb', 'fbx', 'obj', 'usdz', 'stl', 'ply']
 const opt = { formats: store.get('formats', ['glb']), up: 0, textures: true, hidden: false }
 const files = [] // { id, name, file, scene, info, error, manual, unit, have, lacks }
-const MODEL = /\.(max|3ds|fbx|obj|stl|ply|glb|gltf)$/i, SIDE = /\.(mtl|bin)$/i
+const MODEL = /\.(max|3ds|fbx|obj|stl|ply|glb|gltf|3mf)$/i, SIDE = /\.(mtl|bin)$/i
 // These say which unit they use. For the rest, what the user last chose for that format is remembered.
-const EXACT = ['fbx', 'glb', 'gltf']
+const EXACT = ['fbx', 'glb', 'gltf', '3mf']
 const unitKey = metres => Object.keys(METRES).find(k => METRES[k] === metres)
 const chosen = format => EXACT.includes(format) ? undefined : store.get(`unit.${format}`, format === 'max' ? store.get('unit', 'in') : undefined)
 const unitOf = i => chosen(i.format) ?? unitKey(i.unit) ?? (i.format === '3ds' ? 'in' : 'm')

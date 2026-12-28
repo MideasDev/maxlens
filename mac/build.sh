@@ -6,7 +6,7 @@
 #   ./build.sh quick    Apple silicon only, faster
 set -euo pipefail
 cd "$(dirname "$0")"
-MODE=${1:-release}; VERSION=1.2.0; MIN=14.0
+MODE=${1:-release}; VERSION=1.3.0; MIN=14.0
 if [ "$MODE" = quick ]; then ARCHS="arm64"; PROFILE=quick; else ARCHS="arm64 x86_64"; PROFILE=release; fi
 OUT=../dist; B=../build/mac-$MODE; APP="$OUT/MaxLens.app"
 mkdir -p "$B" "$OUT"
@@ -41,14 +41,14 @@ head='<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DT
 UTI=com.autodesk.max-scene
 # Finder already shows OBJ, STL and PLY by itself. FBX and GLB are public.3d-content for the system, which
 # usually sends them to its SceneKit extension even though that one cannot read them.
-QL="<string>$UTI</string><string>com.autodesk.3ds</string><string>com.autodesk.mac.fbx</string><string>org.khronos.glb</string>"
-EXTRA="<string>com.autodesk.3ds</string><string>com.autodesk.mac.fbx</string><string>org.khronos.glb</string><string>org.khronos.gltf</string><string>public.geometry-definition-format</string><string>public.standard-tesselated-geometry-format</string><string>public.polygon-file-format</string>"
+QL="<string>$UTI</string><string>com.autodesk.3ds</string><string>com.autodesk.mac.fbx</string><string>org.khronos.glb</string><string>org.3mf.3mf</string>"
+EXTRA="<string>com.autodesk.3ds</string><string>com.autodesk.mac.fbx</string><string>org.khronos.glb</string><string>org.khronos.gltf</string><string>public.geometry-definition-format</string><string>public.standard-tesselated-geometry-format</string><string>public.polygon-file-format</string><string>org.3mf.3mf</string>"
 cat > "$APP/Contents/Info.plist" <<P
 $head$common
 <key>CFBundleIdentifier</key><string>es.muzzim.maxlens</string><key>CFBundleName</key><string>MaxLens</string><key>CFBundleExecutable</key><string>MaxLens</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>MaxLens</string><key>NSHighResolutionCapable</key><true/><key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string><key>CFBundleLocalizations</key><array><string>en</string><string>es</string></array>
 <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>3ds Max Scene</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Default</string><key>LSItemContentTypes</key><array><string>$UTI</string></array></dict><dict><key>CFBundleTypeName</key><string>3D Model</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array>$EXTRA</array></dict></array>
-<key>UTImportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>$UTI</string><key>UTTypeDescription</key><string>3ds Max Scene</string><key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>max</string></array></dict></dict><dict><key>UTTypeIdentifier</key><string>com.autodesk.3ds</string><key>UTTypeDescription</key><string>3D Studio Scene</string><key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>3ds</string></array></dict></dict></array>
+<key>UTImportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>$UTI</string><key>UTTypeDescription</key><string>3ds Max Scene</string><key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>max</string></array></dict></dict><dict><key>UTTypeIdentifier</key><string>com.autodesk.3ds</string><key>UTTypeDescription</key><string>3D Studio Scene</string><key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>3ds</string></array></dict></dict><dict><key>UTTypeIdentifier</key><string>org.3mf.3mf</string><key>UTTypeDescription</key><string>3MF Model</string><key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>3mf</string></array><key>public.mime-type</key><array><string>model/3mf</string></array></dict></dict></array>
 </dict></plist>
 P
 extension() { # name, point, class, attributes

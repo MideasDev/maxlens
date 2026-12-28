@@ -41,7 +41,7 @@ final class MaxDocument: @unchecked Sendable {
     private let doc: OpaquePointer
     private let lock = NSLock()
 
-    static let extensions: Set<String> = ["max", "3ds", "fbx", "obj", "stl", "ply", "glb", "gltf"]
+    static let extensions: Set<String> = ["max", "3ds", "fbx", "obj", "stl", "ply", "glb", "gltf", "3mf"]
 
     /// `up`: axis for formats that do not declare it (0 usual, 1 Y, 2 Z).
     init(url: URL, up: Int32 = 0) throws {

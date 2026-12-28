@@ -114,7 +114,7 @@ final class Model: ObservableObject {
     // MARK: Units
 
     /// These say which unit they use. For the rest, the last choice for that format is remembered.
-    nonisolated static let exact: Set<String> = ["fbx", "glb", "gltf"]
+    nonisolated static let exact: Set<String> = ["fbx", "glb", "gltf", "3mf"]
     nonisolated static func unit(for i: MaxDocument.Info) -> String {
         let d = UserDefaults.standard
         if !exact.contains(i.format), let u = d.string(forKey: "unit.\(i.format)") ?? (i.format == "max" ? d.string(forKey: "unit") : nil) { return u }
@@ -154,7 +154,7 @@ final class Model: ObservableObject {
     func choose() {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = true; p.canChooseDirectories = true
-        p.message = L("Elige archivos .max, .3ds, .fbx, .obj, .stl, .ply o .glb, o carpetas enteras", "Choose .max, .3ds, .fbx, .obj, .stl, .ply or .glb files, or whole folders")
+        p.message = L("Elige archivos .max, .3ds, .fbx, .obj, .stl, .ply, .glb o .3mf, o carpetas enteras", "Choose .max, .3ds, .fbx, .obj, .stl, .ply, .glb or .3mf files, or whole folders")
         if p.runModal() == .OK { add(p.urls) }
     }
 

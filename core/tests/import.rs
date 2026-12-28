@@ -209,6 +209,55 @@ fn gltf_compressed_with_draco() {
     near(&measure(&s).0, &[-1., -1., -1., 1., 1., 1.], 1e-3);
 }
 
+const MODEL: &str = r##"<?xml version="1.0"?><!-- a > b --><model unit="inch" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">
+ <metadata name="Title">Test</metadata><resources>
+ <basematerials id="1"><base name="Red &amp; shiny" displaycolor="#FF0000"/><base name="Blue" displaycolor="#0000FF80"/></basematerials>
+ <m:colorgroup id="2"><m:color color="#FFFFFF"/><m:color color="#000000"/></m:colorgroup>
+ <object id="3" name="Tet" pid="1" pindex="0"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/><vertex x="0" y="0" z="1"/></vertices>
+  <triangles><triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="1" v3="3" p1="1"/><triangle v1="1" v2="2" v3="3" pid="2" p1="0" p2="1" p3="1"/><triangle v1="2" v2="0" v3="3"/></triangles></mesh></object>
+ <object id="4" name="Pair"><components><component objectid="3"/><component objectid="3" transform="0 1 0 -1 0 0 0 0 1 10 0 0"/><component p:path="/3D/other%20part.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 5"/></components></object></resources>
+ <build><item objectid="4" transform="2 0 0 0 2 0 0 0 2 0 0 1"/></build></model>"##;
+const TET: &str = r#"<vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/><vertex x="0" y="0" z="1"/></vertices>"#;
+
+fn pack(files: &[(&str, &str)]) -> Vec<u8> { zip(&files.iter().map(|(n, d)| (n.to_string(), d.as_bytes().to_vec())).collect::<Vec<_>>(), 1) }
+
+#[test]
+fn a_3mf_with_components_colours_and_another_part() {
+    let other = format!(r#"<model unit="inch"><resources><object id="1" name="Far"><mesh>{TET}<triangles><triangle v1="0" v2="2" v3="1"/></triangles></mesh></object></resources><build/></model>"#);
+    let d = pack(&[("_rels/.rels", r#"<Relationships><Relationship Target="/3D/main.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>"#), ("3D/main.model", MODEL), ("3D/Other Part.model", &other)]);
+    assert_eq!(sniff(&d), Some("3mf"));
+    let s = open(&d).unwrap();
+    assert_eq!((s.format, s.unit, s.meshes.len(), s.colors), ("3mf", Some(0.0254), 2, true));
+    assert_eq!(s.nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Pair", "Tet", "Tet", "Far"]);
+    // Row vectors: the second one is turned a quarter to the left, moved ten along X, and then doubled.
+    near(&measure(&s).0, &[0., 0., 1., 20., 2., 11.].map(|v| v * 0.0254), 1e-6);
+    let m = |n: &str| s.materials.iter().find(|m| m.name == n).unwrap();
+    assert!((m("Red & shiny").color[0] - 1.).abs() < 1e-9 && (m("Blue").opacity - 128. / 255.).abs() < 1e-9);
+    let c = s.meshes[0].tri.col.as_ref().unwrap();
+    assert!(c.contains(&[0.; 3]) && c.contains(&[1.; 3]));
+}
+
+#[test]
+fn a_3mf_from_a_slicer() {
+    // One object with two volumes in the same mesh: a painted one, and another that only changes settings.
+    let model = format!(r#"<model unit="millimeter"><resources><object id="1"><mesh>{TET}<triangles><triangle v1="0" v2="2" v3="1" paint_color="08443"/><triangle v1="0" v2="1" v3="3"/><triangle v1="1" v2="2" v3="3" paint_color="0C"/><triangle v1="2" v2="0" v3="3"/><triangle v1="0" v2="2" v3="1"/></triangles></mesh></object></resources><build><item objectid="1"/></build></model>"#);
+    let volumes = r#"<config><object id="1"><metadata type="object" key="name" value="Thing"/><metadata type="object" key="extruder" value="2"/><volume firstid="0" lastid="3"><metadata type="volume" key="name" value="Body"/></volume><volume firstid="4" lastid="4"><metadata type="volume" key="volume_type" value="ParameterModifier"/></volume></object></config>"#;
+    let s = open(&pack(&[("3D/3dmodel.model", &model), ("Metadata/Slic3r_PE_model.config", volumes), ("Metadata/Slic3r_PE.config", "; extruder_colour = \"\";#00FF00;#0000FF\n; filament_colour = #FF0000;#111111;#222222\n")])).unwrap();
+    assert_eq!(s.nodes.iter().map(|n| (n.name.as_str(), n.hidden)).collect::<Vec<_>>(), [("Thing", false), ("Body", false), ("Thing", true)]);
+    let m = &s.meshes[0];
+    let area = |name: &str| -> f64 {
+        m.tri.groups.iter().zip(&m.mats).filter(|(_, i)| s.materials[**i].name == name).flat_map(|(g, _)| g.idx.chunks_exact(3)).map(|t| { let p = [t[0], t[1], t[2]].map(|i| m.tri.pos[i as usize].map(|c| c as f64)); len(cross(sub(p[1], p[0]), sub(p[2], p[0]))) / 2. }).sum()
+    };
+    // The first triangle is split in four, painted 0, 2, 1 and 1; 0 is the filament of the volume. The third one belongs whole to filament 3.
+    near(&[area("Filament 1"), area("Filament 2"), area("Filament 3")], &[0.25, 0.25 + 1., 0.75f64.sqrt()], 1e-6);
+    let green = s.materials.iter().find(|m| m.name == "Filament 2").unwrap();
+    assert!(green.color[1] > 0.99 && green.color[0] < 0.01);
+    // Neighbours are split at the same points: every edge is shared by exactly two triangles.
+    let mut edges = std::collections::HashMap::new();
+    for t in m.tri.groups.iter().flat_map(|g| g.idx.chunks_exact(3)) { for i in 0..3 { let k = |i: u32| m.tri.pos[i as usize].map(|c| (c + 0.).to_bits()); let (a, b) = (k(t[i]), k(t[(i + 1) % 3])); *edges.entry((a.min(b), a.max(b))).or_insert(0) += 1 } }
+    assert!(edges.values().all(|n| *n == 2));
+}
+
 #[test]
 fn contents_decide_the_format() {
     for (d, f) in [(&b"glTF\x02\0\0\0"[..], Some("glb")), (b"\n\n# hi\nv 1 2 3\n", Some("obj")), (b"solid x\nfacet normal 0 0 0", Some("stl")), (b"{\"asset\":{}}", Some("gltf")), (b"PK\x03\x04", None), (b"", None), (b"just text\nvery short", None)] { assert_eq!(sniff(d), f) }
