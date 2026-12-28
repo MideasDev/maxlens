@@ -35,35 +35,57 @@ const core = (job, args = {}, transfer = []) => new Promise((yes, no) => { waiti
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('maxlens.' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('maxlens.' + k, JSON.stringify(v)) } catch { /* private mode */ } } }
 const METRES = { in: 0.0254, mm: 0.001, cm: 0.01, m: 1, ft: 0.3048 }
 const FORMATS = ['glb', 'fbx', 'obj', 'usdz', 'stl', 'ply']
-const opt = { formats: store.get('formats', ['glb']), unit: store.get('unit', 'in'), up: 0, textures: true, hidden: false }
-const files = [] // { id, name, file, state, scene, info, error, manual }
+const opt = { formats: store.get('formats', ['glb']), up: 0, textures: true, hidden: false }
+const files = [] // { id, name, file, scene, info, error, manual, unit, have, lacks }
+const MODEL = /\.(max|3ds|fbx|obj|stl|ply|glb|gltf)$/i, SIDE = /\.(mtl|bin)$/i
+// These say which unit they use. For the rest, what the user last chose for that format is remembered.
+const EXACT = ['fbx', 'glb', 'gltf']
+const unitKey = metres => Object.keys(METRES).find(k => METRES[k] === metres)
+const chosen = format => EXACT.includes(format) ? undefined : store.get(`unit.${format}`, format === 'max' ? store.get('unit', 'in') : undefined)
+const unitOf = i => chosen(i.format) ?? unitKey(i.unit) ?? (i.format === '3ds' ? 'in' : 'm')
+const units = () => ({ ...Object.fromEntries(['max', '3ds', 'obj', 'stl', 'ply'].map(k => [k, METRES[chosen(k) ?? (k === '3ds' ? 'in' : '')]]).filter(x => x[1])), other: 1 })
+const ups = {} // up axis chosen by hand for formats that do not declare it: 1 Y, 2 Z
 const pool = new Map() // texture files by lower-case name
 let active = null, tab = 'scene', picked, nextId = 1, busy = false
 const style = { look: 'look', mesh: false, cut: 1 }
 const viewer = new Viewer($('#view'), i => select(i))
 
-const stem = f => f.name.replace(/\.max$/i, '')
+const stem = f => f.name.replace(MODEL, '')
+/** Files that only differ in their extension keep it. */
+const title = f => files.some(x => x !== f && stem(x).toLowerCase() === stem(f).toLowerCase()) ? f.name : stem(f)
 const base = p => p.split(/[\\/]/).pop().toLowerCase()
 const findTexture = p => {
   const b = base(p), s = b.replace(/\.[^.]*$/, '')
   return pool.get(b) || ['jpg', 'png', 'jpeg', 'tga', 'tif', 'bmp', 'psd'].map(e => pool.get(`${s}.${e}`)).find(Boolean)
 }
-const gather = async names => (await Promise.all(names.map(async (n, index) => { const f = findTexture(n); return f && { index, data: await f.arrayBuffer() } }))).filter(Boolean)
+const gather = async names => (await Promise.all(names.map(async (n, index) => { const f = n && findTexture(n); return f && { index, data: await f.arrayBuffer() } }))).filter(Boolean)
+
+/** The .mtl of an OBJ or the .bin of a glTF, from everything that was added. */
+async function companions(f, data) {
+  if (!/\.(obj|gltf)$/i.test(f.name)) return []
+  const names = await core('needs', { data }), found = []
+  for (const name of names) { const b = base(name), s = pool.get(b) || pool.get(`${stem(f)}.${b.split('.').pop()}`.toLowerCase()); if (s) found.push({ name, data: await s.arrayBuffer() }) }
+  f.lacks = names.filter(n => !found.some(x => x.name === n))
+  return found
+}
+const reason = (f, e) => t.errors[e === 'unknown' && /\.max$/i.test(f.name) ? 'notMax' : e] || t.errors.damaged
 
 function say(text) { const e = $('#toast'); e.textContent = text; e.hidden = false; clearTimeout(say.k); say.k = setTimeout(() => { e.hidden = true }, 7000) }
 function wait(text) { $('#busy').hidden = !text; $('#busy span').textContent = text || '' }
 
 // ------------------------------------------------------------- input
 const IMG = /\.(jpe?g|png|tga|bmp|tiff?|psd|dds|gif|webp|hdr)$/i
-async function accept(list) {
-  const max = list.filter(f => /\.max$/i.test(f.name)), img = list.filter(f => IMG.test(f.name))
-  img.forEach(f => pool.set(f.name.toLowerCase(), f))
-  if (!max.length && !img.length) return say(t.errors.none)
+/** `extras`: only what completes the open scene (textures, .mtl, .bin), not more scenes. */
+async function accept(list, extras) {
+  const max = extras ? [] : list.filter(f => MODEL.test(f.name)), side = list.filter(f => SIDE.test(f.name)), img = list.filter(f => IMG.test(f.name))
+  for (const f of [...img, ...side]) pool.set(f.name.toLowerCase(), f)
+  if (!max.length && !img.length && !side.length) return say(t.errors.none)
+  if (side.length) for (const f of files) if (f.lacks?.length || f.error) unload(f)
   const added = max.filter(f => !files.some(x => x.file.name === f.name && x.file.size === f.size)).map(file => ({ id: nextId++, name: file.name, file }))
   files.push(...added)
   if (img.length && active?.scene) await refreshTextures()
   const again = !added.length && files.find(x => max.some(f => f.name === x.file.name && f.size === x.file.size))
-  if (added.length || again) await open(added[0] || again); else render()
+  if (added.length || again) await open(added[0] || again); else if (active && !active.scene) await open(active); else render()
 }
 async function walk(entry, out) {
   if (entry.isFile) out.push(await new Promise((y, n) => entry.file(y, n)))
@@ -78,7 +100,9 @@ addEventListener('drop', async e => {
   accept(out)
 })
 for (const [b, i] of [['#pick', '#input'], ['#pickDir', '#inputDir'], ['#add', '#input']]) $(b).onclick = () => $(i).click()
-for (const i of ['#input', '#inputDir']) $(i).onchange = e => { accept([...e.target.files]); e.target.value = '' }
+let extras = false
+for (const i of ['#input', '#inputDir']) $(i).onchange = e => { accept([...e.target.files], extras); extras = false; e.target.value = '' }
+for (const b of ['#pick', '#pickDir', '#add']) $(b).addEventListener('click', () => { extras = false }, true)
 
 async function open(f) {
   active = f; picked = undefined; render()
@@ -87,13 +111,14 @@ async function open(f) {
     wait(t.reading)
     try {
       const data = await f.file.arrayBuffer()
+      const sides = await companions(f, data)
       let textures = []
-      if (pool.size) textures = await gather(await core('names', { data }))
-      const r = await core('open', { id: f.id, data, textures })
-      f.info = r.info; f.have = new Set(textures.map(x => x.index)); f.manual = new Map()
+      if (pool.size) textures = await gather(await core('names', { data, sides }))
+      const r = await core('open', { id: f.id, data, sides, ups, textures })
+      f.info = r.info; f.have = owned(f, textures); f.manual = new Map(); f.unit ??= unitOf(r.info)
       f.scene = viewer.build(r.info, r.meshes)
       await viewer.paint(f.scene, r.looks)
-    } catch (e) { f.error = t.errors[e] || t.errors.damaged; if (typeof e !== 'string') console.error(e) }
+    } catch (e) { f.error = reason(f, e); if (typeof e !== 'string') console.error(e) }
     wait()
   }
   if (active !== f) return
@@ -101,18 +126,22 @@ async function open(f) {
   render()
   if (f.scene) viewer.frame() // once the side panel has taken its room
 }
+/** Indices of the textures at hand: inside the file or found among the added ones. */
+const owned = (f, textures) => new Set([...f.info.inside.flatMap((v, i) => v ? [i] : []), ...textures.map(x => x.index)])
 async function refreshTextures() {
   for (const f of files) if (f.scene) {
-    const textures = await gather(f.info.textures)
+    const textures = await gather(f.info.textures.map((n, i) => f.info.inside[i] ? null : n))
     if (!textures.length) continue
-    f.have = new Set(textures.map(x => x.index))
+    f.have = owned(f, textures)
     await viewer.paint(f.scene, await core('textures', { id: f.id, textures }))
   }
   render()
 }
+/** Forget what was read, so that opening it again starts from the file. */
+function unload(f) { if (f.scene) { viewer.dispose(f.scene); core('close', { id: f.id }) } f.scene = f.error = undefined }
 function close(f) {
   files.splice(files.indexOf(f), 1)
-  if (f.scene) { viewer.dispose(f.scene); core('close', { id: f.id }) }
+  unload(f)
   if (active === f) { active = null; files.length ? open(files[0]) : render() } else render()
 }
 
@@ -135,14 +164,17 @@ async function convert(list) {
   const all = [], several = good.length > 1
   let failed = null
   for (const f of good) {
-    const options = { unit: METRES[opt.unit], up: opt.up, hidden: opt.hidden, textures: opt.textures, zip: false }
+    const options = { unit: METRES[f.unit], up: opt.up, hidden: opt.hidden, textures: opt.textures, zip: false }
     if (f.manual?.size) options.only = f.info.nodes.map((n, i) => i).filter(i => f.manual.get(i) ?? (opt.hidden || !f.info.nodes[i].hidden))
     try {
       let out
       if (f.scene) out = await core('convert', { id: f.id, formats: opt.formats, stem: stem(f), options })
-      else { const data = await f.file.arrayBuffer(); const textures = pool.size ? await gather(await core('names', { data })) : []; out = await core('batch', { data, textures, formats: opt.formats, stem: stem(f), options }) }
-      all.push(...out.map(o => ({ ...o, name: several ? `${stem(f)}/${o.name}` : o.name })))
-    } catch (e) { const why = t.errors[e] || t.errors.damaged; failed = `${f.name}: ${why}`; if (!f.scene) f.error = why }
+      else {
+        const data = await f.file.arrayBuffer(), sides = await companions(f, data), textures = pool.size ? await gather(await core('names', { data, sides })) : []
+        out = await core('batch', { data, sides, ups, units: units(), textures, formats: opt.formats, stem: stem(f), options })
+      }
+      all.push(...out.map(o => ({ ...o, name: several ? `${title(f)}/${o.name}` : o.name })))
+    } catch (e) { const why = reason(f, e); failed = `${f.name}: ${why}`; if (!f.scene) f.error = why }
   }
   if (all.length === 1) save(new Blob([all[0].data]), all[0].name.split('/').pop())
   else if (all.length) save(zip(all), `${several ? 'MaxLens' : stem(good[0])}.zip`)
@@ -186,7 +218,7 @@ function render() {
   if (!active?.scene) $('#view').hidden = true
   $('#files').replaceChildren(...files.map(f => {
     const x = el('button', { className: 'x', textContent: '×', onclick: e => { e.stopPropagation(); close(f) } }); x.setAttribute('aria-label', `${t.close} ${f.name}`)
-    const o = el('button', { className: 'name', textContent: stem(f), title: f.name, onclick: () => open(f) })
+    const o = el('button', { className: 'name', textContent: title(f), title: f.name, onclick: () => open(f) })
     if (f === active) o.setAttribute('aria-current', 'true')
     return el('span', { className: `file${f === active ? ' on' : ''}${f.error ? ' bad' : ''}` }, o, x)
   }))
@@ -213,15 +245,16 @@ function renderPanel() {
   $('.tabs').replaceChildren(...['scene', 'objects', 'materials'].map(k => { const b = el('button', { textContent: t[k], role: 'tab', onclick: () => { tab = k; renderPanel() } }); b.setAttribute('aria-selected', tab === k); return b }))
   const body = $('#body'), top = body.dataset.tab === tab ? body.scrollTop : 0; body.dataset.tab = tab
   if (tab === 'scene') {
-    const b = viewer.bounds(), s = b ? [b.max.x - b.min.x, b.max.z - b.min.z, b.max.y - b.min.y].map(v => v * METRES[opt.unit]) : null
+    const b = viewer.bounds(), s = b ? [b.max.x - b.min.x, b.max.z - b.min.z, b.max.y - b.min.y].map(v => v * METRES[f.unit]) : null
     const [k, u] = !s || Math.max(...s) >= 1 ? [1, 'm'] : Math.max(...s) < 0.02 ? [1000, 'mm'] : [100, 'cm'], v = parseFloat(i.version)
-    const unit = el('select', { onchange: e => { opt.unit = e.target.value; store.set('unit', opt.unit); renderPanel(); renderBar() } }, ...Object.entries(t.units).map(([k, n]) => el('option', { value: k, textContent: n, selected: k === opt.unit }))); unit.setAttribute('aria-label', t.unit)
-    const obj = i.nodes.filter(n => n.mesh >= 0), missing = i.textures.filter((_, k) => !f.have.has(k))
-    const issues = new Map(); i.nodes.forEach(n => n.issues.forEach(x => { const s = (t.issues[x.code] || (w => w))(x.what); issues.has(s) || issues.set(s, { bad: ['object', 'proxy', 'xref', 'damaged', 'modifier'].includes(x.code), who: [] }); issues.get(s).who.push(n.name) }))
+    const unit = el('select', { onchange: e => { f.unit = e.target.value; if (!EXACT.includes(i.format)) { store.set(`unit.${i.format}`, f.unit); files.forEach(x => { if (x.info?.format === i.format) x.unit = f.unit }) } renderPanel(); renderBar() } }, ...Object.entries(t.units).map(([k, n]) => el('option', { value: k, textContent: n, selected: k === f.unit }))); unit.setAttribute('aria-label', t.unit)
+    const axis = i.guessUp ? el('select', { onchange: e => { ups[i.format] = +e.target.value; files.forEach(x => { if (x.info?.format === i.format) unload(x) }); open(f) } }, ...['Y', 'Z'].map((x, k) => el('option', { value: k + 1, textContent: x, selected: i.yUp === !k }))) : null; axis?.setAttribute('aria-label', t.fileUp)
+    const obj = i.nodes.filter(n => n.mesh >= 0), missing = [...i.lacks, ...i.textures.filter((_, k) => !f.have.has(k))], total = i.textures.length + i.needs.length
+    const issues = new Map(); [{ name: '', issues: i.issues }, ...i.nodes].forEach(n => n.issues.forEach(x => { const s = (t.issues[x.code] || (w => w))(x.what); issues.has(s) || issues.set(s, { bad: ['object', 'proxy', 'xref', 'damaged', 'modifier', 'compressed'].includes(x.code), who: [] }); issues.get(s).who.push(n.name) }))
     body.replaceChildren(
-      box(t.scene, row(t.saved, v ? `3ds Max ${v >= 9 ? Math.floor(v) + 1998 : Math.floor(v)}` : t.before), row(t.size, s ? s.map(x => num(x * k, { maximumSignificantDigits: 4 })).join(' × ') + ` ${u}` : '—'), row(t.unit, unit), row(t.objects, num(obj.length)), row(t.triangles, num(obj.reduce((a, n) => a + i.meshes[n.mesh].tris, 0))), row(t.camlights, `${i.nodes.filter(n => n.camera).length} · ${i.nodes.filter(n => n.light).length}`)),
-      ...(i.textures.length ? [box(t.textures, row(t.found, `${i.textures.length - missing.length} / ${i.textures.length}`), ...missing.slice(0, 10).map(m => el('p', { className: 'miss', textContent: m.split(/[\\/]/).pop(), title: m })), missing.length > 10 ? el('p', { className: 'miss', textContent: t.more(missing.length - 10) }) : null, missing.length ? el('button', { className: 'quiet wide', textContent: t.addTextures, onclick: () => $('#inputDir').click() }) : null)] : []),
-      box(t.fidelity, ...(issues.size ? [...issues].sort((a, b) => b[1].bad - a[1].bad).map(([s, x]) => el('div', { className: x.bad ? 'issue bad' : 'issue' }, el('b', { textContent: s }), el('small', { textContent: x.who.slice(0, 4).join(', ') + (x.who.length > 4 ? `… (${x.who.length})` : '') }))) : [el('p', { className: 'fine', textContent: t.perfect })])))
+      box(t.scene, ...(i.format === 'max' ? [row(t.saved, v ? `3ds Max ${v >= 9 ? Math.floor(v) + 1998 : Math.floor(v)}` : t.before)] : [row(t.format, i.format === 'fbx' ? `FBX ${i.version}` : i.format === 'gltf' ? 'glTF' : i.format.toUpperCase()), ...(i.by ? [row(t.saved, el('b', { className: 'cut', textContent: i.by, title: i.by }))] : [])]), row(t.size, s ? s.map(x => num(x * k, { maximumSignificantDigits: 4 })).join(' × ') + ` ${u}` : '—'), row(t.unit, unit), ...(axis ? [row(t.fileUp, axis)] : []), row(t.objects, num(obj.length)), row(t.triangles, num(obj.reduce((a, n) => a + i.meshes[n.mesh].tris, 0))), row(t.camlights, `${i.nodes.filter(n => n.camera).length} · ${i.nodes.filter(n => n.light).length}`)),
+      ...(total ? [box(t.textures, row(t.found, `${total - missing.length} / ${total}`), ...missing.slice(0, 10).map(m => el('p', { className: 'miss', textContent: m.split(/[\\/]/).pop(), title: m })), missing.length > 10 ? el('p', { className: 'miss', textContent: t.more(missing.length - 10) }) : null, missing.length ? el('button', { className: 'quiet wide', textContent: t.addTextures, onclick: () => { extras = true; $('#inputDir').click() } }) : null)] : []),
+      box(t.fidelity, ...(issues.size ? [...issues].sort((a, b) => b[1].bad - a[1].bad).map(([s, x]) => el('div', { className: x.bad ? 'issue bad' : 'issue' }, el('b', { textContent: s }), x.who[0] ? el('small', { textContent: x.who.slice(0, 4).join(', ') + (x.who.length > 4 ? `… (${x.who.length})` : '') }) : null)) : [el('p', { className: 'fine', textContent: t.perfect })])))
   } else if (tab === 'objects') {
     const q = body.querySelector('input')?.value ?? '', kids = new Map()
     i.nodes.forEach((n, k) => kids.has(n.parent) ? kids.get(n.parent).push(k) : kids.set(n.parent, [k]))

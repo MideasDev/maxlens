@@ -3,9 +3,9 @@
 
 import Foundation
 
-/// Swift face of the Rust core: one opened `.max` scene.
+/// Swift face of the Rust core: one opened scene, `.max` or any other supported format.
 final class MaxDocument: @unchecked Sendable {
-    enum Failure: Error { case notMax, damaged, empty, unreadable, nothingToExport, exportFailed }
+    enum Failure: Error { case notMax, unknown, sides, points, old, compressed, damaged, empty, unreadable, nothingToExport, exportFailed }
 
     struct Info: Decodable {
         struct Mesh: Decodable { let name: String; let tris, polys, verts: Int; let min, max: [Float]; let mats: [Int] }
@@ -25,26 +25,39 @@ final class MaxDocument: @unchecked Sendable {
             let name: String; let parent: Int; let kind, `class`, layer: String; let hidden: Bool; let mesh: Int
             let world: [Float]; let modifiers: [String]; let issues: [Issue]
             let camera: Camera?; let light: Light?; let lines: [Line]?
+            /// Limits in the scene: minimum x y z, maximum x y z.
+            let box: [Float]?
         }
-        let version: String; let textures: [String]; let meshes: [Mesh]; let materials: [Material]; let nodes: [Node]
+        let version, format, by: String
+        /// Metres per unit, when the file or its format says so.
+        let unit: Double?
+        let guessUp, yUp, colors: Bool
+        /// Other files it refers to, and those that were not next to it.
+        let needs, lacks: [String]; let issues: [Issue]
+        let textures: [String]; let meshes: [Mesh]; let materials: [Material]; let nodes: [Node]
     }
 
     let info: Info
     private let doc: OpaquePointer
     private let lock = NSLock()
 
-    init(data: Data) throws {
+    static let extensions: Set<String> = ["max", "3ds", "fbx", "obj", "stl", "ply", "glb", "gltf"]
+
+    /// `up`: axis for formats that do not declare it (0 usual, 1 Y, 2 Z).
+    init(url: URL, up: Int32 = 0) throws {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { throw Failure.unreadable }
+        let failure = { (e: Int32) -> Failure in [1: url.pathExtension.lowercased() == "max" ? .notMax : .unknown, 3: .empty, 4: .sides, 5: .points, 6: .old, 7: .compressed][e] ?? .damaged }
         var err: Int32 = 0
         let p = data.withUnsafeBytes { ml_open($0.bindMemory(to: UInt8.self).baseAddress, data.count, &err) }
-        guard let p else { throw [1: Failure.notMax, 3: .empty][err] ?? .damaged }
+        guard let p else { throw failure(err) }
         doc = p
+        let path = Array(url.path.utf8)
+        ml_find_sides(p, path, path.count)
+        let e = ml_reload(p, up)
+        guard e == 0 else { ml_close(p); throw failure(e) }
         var n = 0
         let j = ml_json(p, &n)
         do { info = try JSONDecoder().decode(Info.self, from: Data(bytes: j!, count: n)) } catch { ml_close(p); throw Failure.damaged }
-    }
-    convenience init(url: URL) throws {
-        guard let d = try? Data(contentsOf: url, options: .mappedIfSafe) else { throw Failure.unreadable }
-        try self.init(data: d)
     }
     deinit { ml_close(doc) }
 

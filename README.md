@@ -1,6 +1,6 @@
 # MaxLens
 
-View and convert 3ds Max `.max` scenes without 3ds Max, on the Mac and in the browser. [Español](README.es.md)
+View and convert 3ds Max `.max` scenes without 3ds Max, along with 3DS, FBX, OBJ, STL, PLY and GLB files. On the Mac and in the browser. [Español](README.es.md)
 
 ![A toy car opened in MaxLens, with the scene panel and the export formats](docs/screenshot.png)
 
@@ -8,13 +8,13 @@ View and convert 3ds Max `.max` scenes without 3ds Max, on the Mac and in the br
 - **Look inside** with materials and textures, wireframe, a height cut for interiors, and an object tree.
 - **Private:** files are read on your own device and never uploaded.
 - **Honest:** a Fidelity panel lists whatever was approximated or could not be rebuilt in each scene.
-- **In Finder,** `.max` files get thumbnails and a 3D preview with the space bar.
+- **In Finder,** `.max` and `.3ds` files get thumbnails and a 3D preview with the space bar.
 
 One engine written in Rust does the reading and exporting. The Mac app links it natively and the web app runs it as WebAssembly.
 
 | Folder | Contents |
 |---|---|
-| `core/` | Reader, geometry and material reconstruction, exporters |
+| `core/` | Readers, geometry and material reconstruction, exporters |
 | `mac/` | Native app (SwiftUI, SceneKit) and the two Finder extensions |
 | `web/` | Browser version, installable and usable offline |
 
@@ -50,13 +50,26 @@ Serve it over HTTPS and avoid long caching of `sw.js` and `index.html`.
 cd core && cargo build --release
 ```
 
-The last argument is metres per scene unit (0.0254 = inches):
+The last argument is metres per scene unit (0.0254 = inches). Without it, the unit of the file is used:
 
 ```bash
 core/target/release/maxlens convert scene.max output/ glb,fbx 0.0254
 ```
 
-## What it rebuilds
+## What it opens
+
+| Format | Notes |
+|---|---|
+| `.max` | See below |
+| `.3ds` | Materials, smoothing groups, hierarchy, instances, cameras and lights |
+| `.fbx` | Versions 6 and 7, binary and text. Skins and shape keys in the saved pose, embedded textures |
+| `.obj` | With its `.mtl` and textures. Vertex colours |
+| `.stl`, `.ply` | Binary and text. PLY vertex colours |
+| `.glb`, `.gltf` | glTF 2.0, including Meshopt compression, skins and morph targets in the saved pose |
+
+The contents decide the format, not the extension. OBJ, STL and PLY do not say which axis points up: MaxLens assumes the usual one and lets you change it.
+
+## What it rebuilds from `.max`
 
 - Editable Mesh and Editable Poly with UVs, smoothing groups, explicit normals and vertex colours. FBX and OBJ keep the original polygons.
 - Standard primitives and the main extended ones, splines, Booleans, and text drawn from the outlines stored in the file, so the font is not needed.
@@ -70,7 +83,10 @@ Compared with 34 public scenes and their official glTF exports, 405 of 440 objec
 - Animation and skeletons are not exported. Characters appear in their original pose.
 - Particles, V-Ray proxies, XRefs, NURBS and plug-in objects without a stored mesh are not rebuilt.
 - Pivot doors and awning windows are approximate. Other doors and windows are missing.
-- Files do not reliably say which unit they use. MaxLens assumes inches, the 3ds Max default, and lets you change it.
+- glTF files compressed with Draco or with KTX2 textures cannot be read yet. Point clouds have no surfaces to convert.
+- USDZ files do not keep vertex colours.
+- macOS handles FBX and GLB previews with its own extension, so Finder may not show them.
+- `.max` files do not reliably say which unit they use. MaxLens assumes inches, the 3ds Max default, and lets you change it.
 - `.max` files do not contain their textures. Keep them next to the scene or point MaxLens to their folder.
 
 ## Tests
@@ -79,7 +95,7 @@ Compared with 34 public scenes and their official glTF exports, 405 of 440 objec
 cd core && cargo test --profile quick
 ```
 
-Set `MAXDIR` to a folder of `.max` files to also corrupt them at random and check that nothing hangs or crashes.
+Set `MAXDIR` to a folder of 3D files to also corrupt them at random and check that nothing hangs or crashes.
 
 ## Licence
 

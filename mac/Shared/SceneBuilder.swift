@@ -84,6 +84,7 @@ final class SceneBuilder {
                 uv.withUnsafeMutableBytes { b in let f = b.bindMemory(to: Float.self); for k in stride(from: 1, to: f.count, by: 2) { f[k] = 1 - f[k] } }
                 src.append(SCNGeometrySource(data: uv, semantic: .texcoord, vectorCount: m.verts, usesFloatComponents: true, componentsPerVector: 2, bytesPerComponent: 4, dataOffset: 0, dataStride: 8))
             }
+            if info.colors, let c = source(3, .color, 3) { src.append(c) }
             let el = m.mats.indices.map { g -> SCNGeometryElement in
                 let d = document.indices(i, g)
                 return SCNGeometryElement(data: d, primitiveType: .triangles, primitiveCount: d.count / 12, bytesPerIndex: 4)
@@ -185,13 +186,9 @@ final class SceneBuilder {
     func bounds(_ only: Int?) -> (min: simd_float3, max: simd_float3)? {
         var lo = simd_float3(repeating: .greatestFiniteMagnitude), hi = -lo
         for (i, n) in nodes.enumerated() {
-            guard let n, let g = n.geometry, only.map({ $0 == i }) ?? !n.isHidden else { continue }
-            let (a, b) = g.boundingBox, t = n.simdWorldTransform
-            for k in 0..<8 {
-                let p = simd_float4(Float(k & 1 == 0 ? a.x : b.x), Float(k & 2 == 0 ? a.y : b.y), Float(k & 4 == 0 ? a.z : b.z), 1)
-                let q = t * p
-                lo = simd_min(lo, simd_float3(q.x, q.y, q.z)); hi = simd_max(hi, simd_float3(q.x, q.y, q.z))
-            }
+            guard let n, let b = document.info.nodes[i].box, only.map({ $0 == i }) ?? !n.isHidden else { continue }
+            // The scene is Z up and SceneKit Y up.
+            lo = simd_min(lo, [b[0], b[2], -b[4]]); hi = simd_max(hi, [b[3], b[5], -b[1]])
         }
         return lo.x <= hi.x ? (lo, hi) : nil
     }

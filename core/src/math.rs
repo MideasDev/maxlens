@@ -48,6 +48,21 @@ impl Mat {
         q[axis] = (a / 2.).sin();
         Mat::quat(q)
     }
+    /// At `p`, looking at `q` along −Z with Z up.
+    pub fn aim(p: V3, q: V3) -> Option<Mat> {
+        let z = norm(sub(p, q));
+        if len(z) < 0.5 { return None }
+        let mut x = norm(cross([0., 0., 1.], z));
+        if len(x) < 0.5 { x = [1., 0., 0.] }
+        let y = cross(z, x);
+        let mut w = Mat::translate(p);
+        for r in 0..3 { w.0[r][0] = x[r]; w.0[r][1] = y[r]; w.0[r][2] = z[r] }
+        Some(w)
+    }
+    /// The matrix for normals: inverse transpose, without translation.
+    pub fn normals(&self) -> Mat {
+        self.inv().map(|i| { let mut m = Mat::ID; for r in 0..3 { for c in 0..3 { m.0[r][c] = i.0[c][r] } } m }).unwrap_or(Mat::ID)
+    }
     pub fn mul(&self, o: &Mat) -> Mat {
         let mut r = [[0.; 4]; 3];
         for i in 0..3 {

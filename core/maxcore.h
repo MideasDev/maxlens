@@ -9,6 +9,9 @@
 #include <stdint.h>
 typedef struct MLDoc MLDoc;
 MLDoc *ml_open(const uint8_t *data, size_t len, int32_t *error);
+void ml_side(MLDoc *doc, size_t index, const uint8_t *data, size_t len);
+int32_t ml_find_sides(MLDoc *doc, const uint8_t *path, size_t len);
+int32_t ml_reload(MLDoc *doc, int32_t up);
 void ml_close(MLDoc *doc);
 const uint8_t *ml_json(const MLDoc *doc, size_t *len);
 const float *ml_attr(const MLDoc *doc, size_t mesh, int32_t attribute, size_t *count);

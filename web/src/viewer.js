@@ -51,11 +51,12 @@ export class Viewer {
 
   build(info, meshes) {
     const root = new THREE.Group(); root.rotation.x = -Math.PI / 2
-    const mats = info.materials.map(() => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }))
+    const mats = info.materials.map(() => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, vertexColors: info.colors }))
     const geos = meshes.map((m, i) => {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3))
       if (m.uv.length) g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2))
+      if (info.colors) g.setAttribute('color', new THREE.BufferAttribute(m.col.length ? m.col : new Float32Array(m.pos.length).fill(1), 3))
       const all = new Uint32Array(m.groups.reduce((a, x) => a + x.length, 0)); let o = 0
       m.groups.forEach((x, k) => { all.set(x, o); g.addGroup(o, x.length, k); o += x.length })
       g.setIndex(new THREE.BufferAttribute(all, 1))
@@ -137,8 +138,8 @@ export class Viewer {
   }
 
   bounds(i) {
-    const b = new THREE.Box3(), t = new THREE.Box3(), s = this.current
-    s?.nodes.forEach((n, k) => { if (n && (i === undefined ? n.visible : k === i)) b.union(t.copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld)) })
+    const b = new THREE.Box3(), t = new THREE.Box3(), s = this.current // the scene is Z up, the view Y up
+    s?.nodes.forEach((n, k) => { if (n && (i === undefined ? n.visible : k === i)) { const [x, y, z, X, Y, Z] = s.info.nodes[k].box; t.min.set(x, z, -Y); t.max.set(X, Z, -y); b.union(t) } })
     return b.isEmpty() ? null : b
   }
   frame(i, dir) {

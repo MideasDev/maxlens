@@ -2,11 +2,11 @@
 
 [English](README.md)
 
-Visor y conversor de escenas `.max` de 3ds Max, sin 3ds Max. Un solo motor en Rust, usado por la app de Mac y por la web.
+Visor y conversor de escenas `.max` de 3ds Max, sin 3ds Max, y de archivos 3DS, FBX, OBJ, STL, PLY y GLB. Un solo motor en Rust, usado por la app de Mac y por la web.
 
 | Carpeta | Qué es |
 |---|---|
-| `core/` | Motor: lee `.max`, reconstruye geometría y materiales, exporta GLB, FBX, OBJ, USDZ, STL y PLY |
+| `core/` | Motor: lee todos los formatos, reconstruye geometría y materiales, exporta GLB, FBX, OBJ, USDZ, STL y PLY |
 | `mac/` | App nativa (SwiftUI y SceneKit), vista previa y miniaturas del Finder |
 | `web/` | Versión web: el motor en WebAssembly, dentro del navegador |
 | `dist/` | Resultados listos para usar: `MaxLens.app` y `web/` |
@@ -51,13 +51,26 @@ Requisitos al publicar: HTTPS, y que `sw.js` e `index.html` no se guarden en cac
 cd core && cargo build --release
 ```
 
-El último parámetro son los metros por unidad (0.0254 = pulgadas):
+El último parámetro son los metros por unidad (0.0254 = pulgadas). Sin él se usa la unidad del archivo:
 
 ```bash
 core/target/release/maxlens convert escena.max salida/ glb,fbx 0.0254
 ```
 
-## Qué reconstruye
+## Qué abre
+
+| Formato | Notas |
+|---|---|
+| `.max` | Ver más abajo |
+| `.3ds` | Materiales, grupos de suavizado, jerarquía, instancias, cámaras y luces |
+| `.fbx` | Versiones 6 y 7, binario y texto. Personajes y formas en la pose guardada, texturas incrustadas |
+| `.obj` | Con su `.mtl` y sus texturas. Color de vértice |
+| `.stl`, `.ply` | Binario y texto. Color de vértice en PLY |
+| `.glb`, `.gltf` | glTF 2.0, incluida la compresión Meshopt, con personajes y formas en la pose guardada |
+
+Decide el contenido, no la extensión. OBJ, STL y PLY no dicen qué eje es el vertical: se supone el habitual y se puede cambiar.
+
+## Qué reconstruye de `.max`
 
 - Editable Mesh y Editable Poly con UV, grupos de suavizado, normales explícitas y color de vértice. FBX y OBJ conservan los polígonos originales.
 - Primitivas estándar y extendidas principales, splines, textos (con el contorno exacto guardado en el archivo, sin necesitar la fuente), booleanas.
@@ -69,7 +82,10 @@ core/target/release/maxlens convert escena.max salida/ glb,fbx 0.0254
 - No exporta animaciones ni esqueletos: los personajes salen en su pose original.
 - No reconstruye partículas, proxies de V-Ray, referencias externas (XRef), superficies NURBS ni objetos de plugins sin malla guardada. La ficha «Fidelidad» indica qué falta en cada escena.
 - Puertas pivotantes y ventanas Awning son aproximadas; otros tipos de puertas y ventanas no se reconstruyen.
-- El archivo no declara de forma fiable su unidad. Se supone pulgadas, el valor inicial de 3ds Max, y se puede cambiar.
+- No lee todavía glTF comprimidos con Draco ni texturas KTX2. Las nubes de puntos no tienen superficies que convertir.
+- USDZ no conserva el color de vértice.
+- macOS enseña FBX y GLB con su propia extensión, así que el Finder puede no mostrarlos.
+- Un `.max` no declara de forma fiable su unidad. Se supone pulgadas, el valor inicial de 3ds Max, y se puede cambiar.
 - Los `.max` no llevan las texturas dentro: hay que tenerlas junto a la escena o indicar su carpeta.
 
 ## Pruebas
@@ -78,6 +94,6 @@ core/target/release/maxlens convert escena.max salida/ glb,fbx 0.0254
 cd core && cargo test --profile quick
 ```
 
-Con `MAXDIR=carpeta` delante, además altera al azar los `.max` de esa carpeta y comprueba que nada se cuelga ni falla.
+Con `MAXDIR=carpeta` delante, además altera al azar los archivos 3D de esa carpeta y comprueba que nada se cuelga ni falla.
 
 Licencia GPL-3.0 o posterior. Créditos en [THIRD-PARTY.md](THIRD-PARTY.md).

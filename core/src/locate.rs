@@ -57,6 +57,17 @@ pub fn textures(scene: &Path, extra: &[PathBuf], names: &[String]) -> Vec<Option
 pub fn attach(s: &mut Scene, scene: &Path, extra: &[PathBuf]) -> usize {
     let found = textures(scene, extra, &s.textures);
     let mut n = 0;
-    for (i, f) in found.into_iter().enumerate() { if let Some(b) = f.and_then(|f| std::fs::read(f).ok()) { s.images[i] = Some(b); n += 1 } }
+    for (i, f) in found.into_iter().enumerate() { if s.images[i].is_some() { n += 1; continue } if let Some(b) = f.and_then(|f| std::fs::read(f).ok()) { s.images[i] = Some(b); n += 1 } }
     n
+}
+
+/// Contents of the files a scene refers to (`.mtl`, `.bin`), looked up next to it.
+pub fn sides(scene: &Path, names: &[String]) -> Vec<(String, Vec<u8>)> {
+    let dir = scene.parent().unwrap_or(Path::new("."));
+    names.iter().filter_map(|n| {
+        let rel = n.replace('\\', "/");
+        let same = scene.with_extension(Path::new(&rel).extension().unwrap_or_default());
+        let direct = [dir.join(&rel), dir.join(base_name(n)), same].into_iter().find(|p| p.is_file())?;
+        Some((n.clone(), std::fs::read(direct).ok()?))
+    }).collect()
 }

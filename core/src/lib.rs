@@ -8,6 +8,7 @@ pub mod export;
 pub mod ffi;
 pub mod geom;
 pub mod images;
+pub mod import;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod locate;
 pub mod materials;

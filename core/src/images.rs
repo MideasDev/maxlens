@@ -60,6 +60,13 @@ fn png(i: &DynamicImage) -> Option<Vec<u8>> {
     Some(o.into_inner())
 }
 
+/// One channel of an image: see `TexRef::pick`.
+fn grey(i: &DynamicImage, pick: u8) -> image::GrayImage {
+    if pick == 0 { return i.to_luma8() }
+    let c = i.to_rgba8();
+    image::GrayImage::from_fn(c.width(), c.height(), |x, y| image::Luma([c.get_pixel(x, y)[pick as usize - 1]]))
+}
+
 fn native(d: &[u8]) -> Option<bool> { if d.starts_with(&[0x89, b'P', b'N', b'G']) { Some(true) } else if d.starts_with(&[0xFF, 0xD8]) { Some(false) } else { None } }
 
 impl Scene {
@@ -76,7 +83,7 @@ impl Scene {
         let mut p = Prepared::default();
         let img = |t: &TexRef| self.bytes(t).and_then(|b| decode(b, &self.textures[t.tex]));
         if let Some(b) = m.base.as_ref().filter(|t| self.bytes(t).is_some()) {
-            let al = m.alpha.as_ref().filter(|t| self.bytes(t).is_some());
+            let al = m.alpha.as_ref().filter(|t| self.bytes(t).is_some_and(|b| t.pick != 4 || decode(b, &self.textures[t.tex]).is_some_and(|i| i.color().has_alpha())));
             let same = al.is_some_and(|a| a.tex == b.tex);
             let k = format!("b{}:{:?}", b.tex, al.map(|a| a.tex));
             p.base = cache.map.entry(k).or_insert_with(|| {
@@ -90,7 +97,7 @@ impl Scene {
                             let mut a = img(a)?;
                             if same && a.color().has_alpha() { return Some(Arc::new(Img { data: png(&a)?, png: true, alpha: true })) }
                             if (a.width(), a.height()) != o.dimensions() { a = a.resize_exact(o.width(), o.height(), image::imageops::FilterType::Triangle) }
-                            let a = a.to_luma8();
+                            let a = grey(&a, al.unwrap().pick);
                             for (d, s) in o.pixels_mut().zip(a.pixels()) { d[3] = s[0] }
                             return Some(Arc::new(Img { data: png(&DynamicImage::ImageRgba8(o))?, png: true, alpha: true }));
                         }
@@ -99,7 +106,7 @@ impl Scene {
                 }
             }.map(Arc::new)).clone();
             p.has_alpha = p.base.as_ref().is_some_and(|i| i.alpha);
-        } else if let Some(a) = m.alpha.as_ref().filter(|t| self.bytes(t).is_some()) {
+        } else if let Some(a) = m.alpha.as_ref().filter(|t| self.bytes(t).is_some() && t.pick != 4) {
             // Only an opacity map: white image carrying the alpha.
             p.base = cache.map.entry(format!("a{}", a.tex)).or_insert_with(|| {
                 let i = img(a)?.to_luma8();
@@ -132,10 +139,17 @@ impl Scene {
         } }
         p.glow = plain(&m.glow, cache);
         if self.has_image(&m.rough) || self.has_image(&m.metal) {
-            let k = format!("o{:?}{:?}", m.rough.as_ref().map(|t| t.tex), m.metal.as_ref().map(|t| t.tex));
+            let id = |t: &Option<TexRef>, v: f64| t.as_ref().map(|t| (t.tex, t.pick, if t.pick > 0 { (v * 1000.) as i32 } else { 0 }));
+            let k = format!("o{:?}{:?}", id(&m.rough, m.roughness), id(&m.metal, m.metallic));
             p.orm = cache.map.entry(k).or_insert_with(|| {
-                let r = m.rough.as_ref().and_then(|t| img(t)).map(|i| i.to_luma8());
-                let mut t = m.metal.as_ref().and_then(|t| img(t)).map(|i| i.to_luma8());
+                let part = |t: &Option<TexRef>, v: f64| {
+                    let t = t.as_ref()?;
+                    let mut i = grey(&img(t)?, t.pick);
+                    if t.pick > 0 && v < 0.999 { for p in i.pixels_mut() { p[0] = (p[0] as f64 * v.max(0.)).round() as u8 } }
+                    Some(i)
+                };
+                let r = part(&m.rough, m.roughness);
+                let mut t = part(&m.metal, m.metallic);
                 let (w, h) = r.as_ref().or(t.as_ref())?.dimensions();
                 if let Some(x) = &t { if x.dimensions() != (w, h) { t = Some(image::imageops::resize(x, w, h, image::imageops::FilterType::Triangle)) } }
                 let o = RgbImage::from_fn(w, h, |x, y| image::Rgb([255, r.as_ref().map_or(255, |i| i.get_pixel(x, y)[0]), t.as_ref().map_or(255, |i| i.get_pixel(x, y)[0])]));

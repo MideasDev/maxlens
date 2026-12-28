@@ -21,7 +21,7 @@ struct Format: Identifiable, Hashable {
 struct SceneUnit: Identifiable, Hashable {
     let id: String; let metres: Double; let name: String
     static let all = [
-        SceneUnit(id: "in", metres: 0.0254, name: L("Pulgadas (predeterminado en 3ds Max)", "Inches (3ds Max default)")),
+        SceneUnit(id: "in", metres: 0.0254, name: L("Pulgadas (3ds Max)", "Inches (3ds Max)")),
         SceneUnit(id: "mm", metres: 0.001, name: L("Milímetros", "Millimetres")),
         SceneUnit(id: "cm", metres: 0.01, name: L("Centímetros", "Centimetres")),
         SceneUnit(id: "m", metres: 1, name: L("Metros", "Metres")),
@@ -40,7 +40,9 @@ final class Item: ObservableObject, Identifiable {
     @Published var thumbnail: NSImage?
     @Published var triangles = 0
     @Published var objects = 0
-    @Published var version = ""
+    @Published var format = ""
+    /// Unit of the scene, as a `SceneUnit` id.
+    @Published var unit = "in"
     /// Objects the user showed or hid by hand.
     @Published var visibility: [Int: Bool] = [:]
     init(_ url: URL) { self.url = url }
@@ -96,7 +98,6 @@ final class Model: ObservableObject {
     @Published var progress = 0.0
     @Published var summary: String?
     @AppStorage("formats") private var formatList = "glb"
-    @AppStorage("unit") var unit = "in"
     @AppStorage("up") var up = 0
     @AppStorage("hidden") var includeHidden = false
     @AppStorage("textures") var textures = true
@@ -107,15 +108,40 @@ final class Model: ObservableObject {
         get { Set(formatList.split(separator: ",").map(String.init)) }
         set { formatList = Format.all.map(\.id).filter(newValue.contains).joined(separator: ","); objectWillChange.send() }
     }
-    var metres: Double { SceneUnit.all.first { $0.id == unit }?.metres ?? 0.0254 }
+    /// Up axis chosen by hand, by format, for those that do not declare it: 1 Y, 2 Z.
+    @Published private(set) var ups: [String: Int32] = [:]
+
+    // MARK: Units
+
+    /// These say which unit they use. For the rest, the last choice for that format is remembered.
+    nonisolated static let exact: Set<String> = ["fbx", "glb", "gltf"]
+    nonisolated static func unit(for i: MaxDocument.Info) -> String {
+        let d = UserDefaults.standard
+        if !exact.contains(i.format), let u = d.string(forKey: "unit.\(i.format)") ?? (i.format == "max" ? d.string(forKey: "unit") : nil) { return u }
+        if let u = i.unit { return SceneUnit.all.first { abs($0.metres / u - 1) < 1e-4 }?.id ?? "m" }
+        return ["max", "3ds"].contains(i.format) ? "in" : "m"
+    }
+    func setUnit(_ u: String, _ i: Item) {
+        i.unit = u
+        guard !Self.exact.contains(i.format) else { objectWillChange.send(); return }
+        UserDefaults.standard.set(u, forKey: "unit.\(i.format)")
+        for x in items where x.format == i.format { x.unit = u }
+        objectWillChange.send()
+    }
+    func setUp(_ y: Bool, _ i: Item) {
+        ups[i.format] = y ? 1 : 2
+        reopen()
+        let same = items.filter { $0.format == i.format }
+        Task { for x in same { await summarise(x) } }
+    }
 
     func add(_ urls: [URL]) {
         var found: [URL] = []
         for u in urls {
             if (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
                 let e = FileManager.default.enumerator(at: u, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants])
-                while let f = e?.nextObject() as? URL { if f.pathExtension.lowercased() == "max" { found.append(f) } }
-            } else if u.pathExtension.lowercased() == "max" { found.append(u) }
+                while let f = e?.nextObject() as? URL { if MaxDocument.extensions.contains(f.pathExtension.lowercased()) { found.append(f) } }
+            } else if MaxDocument.extensions.contains(u.pathExtension.lowercased()) { found.append(u) }
         }
         let known = Set(items.map { $0.url.standardizedFileURL })
         let new = found.filter { !known.contains($0.standardizedFileURL) }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }.map(Item.init)
@@ -128,20 +154,20 @@ final class Model: ObservableObject {
     func choose() {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = true; p.canChooseDirectories = true
-        p.message = L("Elige escenas .max o carpetas enteras", "Choose .max scenes or whole folders")
+        p.message = L("Elige archivos .max, .3ds, .fbx, .obj, .stl, .ply o .glb, o carpetas enteras", "Choose .max, .3ds, .fbx, .obj, .stl, .ply or .glb files, or whole folders")
         if p.runModal() == .OK { add(p.urls) }
     }
 
     /// Statistics and thumbnail; the scene itself is released afterwards.
     private func summarise(_ i: Item) async {
         guard items.contains(where: { $0 === i }) else { return }
-        let url = i.url, folders = textureFolders
+        let url = i.url, folders = textureFolders, up = ups[url.pathExtension.lowercased()] ?? 0
         let r = await Task.detached(priority: .utility) { () -> Result<MaxDocument, Error> in
-            Result { let d = try MaxDocument(url: url); d.findTextures(near: url, folders: folders); return d }
+            Result { let d = try MaxDocument(url: url, up: up); d.findTextures(near: url, folders: folders); return d }
         }.value
         switch r {
         case .success(let d):
-            i.triangles = d.triangles; i.objects = d.objects; i.version = d.info.version
+            i.triangles = d.triangles; i.objects = d.objects; i.format = d.info.format; i.unit = Self.unit(for: d.info)
             i.state = .ready
             let b = SceneBuilder(d, textures: d.info.textures.count < 60)
             b.frame(nil, aspect: 1)
@@ -155,14 +181,14 @@ final class Model: ObservableObject {
         guard selection.count == 1, let i = items.first(where: { $0.id == selection.first }) else { if selection.isEmpty { opened = nil }; return }
         if opened?.item === i { return }
         openError = nil
-        let url = i.url, folders = textureFolders
+        let url = i.url, folders = textureFolders, up = ups[url.pathExtension.lowercased()] ?? 0
         Task {
             let r = await Task.detached(priority: .userInitiated) { () -> Result<MaxDocument, Error> in
-                Result { let d = try MaxDocument(url: url); d.findTextures(near: url, folders: folders); return d }
+                Result { let d = try MaxDocument(url: url, up: up); d.findTextures(near: url, folders: folders); return d }
             }.value
             guard selection == [i.id] else { return }
             switch r {
-            case .success(let d): opened = Opened(i, d)
+            case .success(let d): i.format = d.info.format; i.unit = i.state == .ready ? i.unit : Self.unit(for: d.info); opened = Opened(i, d)
             case .failure(let e): opened = nil; openError = (e as? MaxDocument.Failure)?.text ?? e.localizedDescription
             }
         }
@@ -188,14 +214,14 @@ final class Model: ObservableObject {
         converting = true; progress = 0; summary = nil
         for i in list { i.job = .queued }
         var o = MaxDocument.Options()
-        o.unit = metres; o.up = Int32(up); o.hidden = includeHidden; o.textures = textures
-        let folders = textureFolders, dest = destination
+        o.up = Int32(up); o.hidden = includeHidden; o.textures = textures
+        let folders = textureFolders, dest = destination, axes = ups
         Task {
             var good = 0
             for (k, i) in list.enumerated() {
                 i.job = .working
-                let url = i.url, vis = i.visibility, opt = o
-                let r = await Task.detached(priority: .userInitiated) { Result { try Self.convert(url, fmts, opt, vis, folders, dest) } }.value
+                let url = i.url, vis = i.visibility, opt = o, unit = i.state == .ready ? i.unit : nil
+                let r = await Task.detached(priority: .userInitiated) { Result { try Self.convert(url, fmts, opt, unit, axes, vis, folders, dest) } }.value
                 switch r {
                 case .success(let u): i.job = .done(u); good += 1
                 case .failure(let e): i.job = .failed((e as? MaxDocument.Failure)?.text ?? e.localizedDescription)
@@ -209,9 +235,11 @@ final class Model: ObservableObject {
         }
     }
 
-    nonisolated static func convert(_ url: URL, _ formats: [String], _ opt: MaxDocument.Options, _ vis: [Int: Bool], _ folders: [URL], _ dest: String) throws -> [URL] {
-        let d = try MaxDocument(url: url)
+    nonisolated static func convert(_ url: URL, _ formats: [String], _ opt: MaxDocument.Options, _ unit: String?, _ ups: [String: Int32], _ vis: [Int: Bool], _ folders: [URL], _ dest: String) throws -> [URL] {
+        let d = try MaxDocument(url: url, up: ups[url.pathExtension.lowercased()] ?? 0)
         var o = opt
+        let id = unit ?? Self.unit(for: d.info)
+        o.unit = SceneUnit.all.first { $0.id == id }?.metres ?? 1
         if o.textures { d.findTextures(near: url, folders: folders) }
         if !vis.isEmpty { o.only = d.info.nodes.indices.filter { vis[$0] ?? (o.hidden || !d.info.nodes[$0].hidden) }.map(UInt32.init) }
         let fm = FileManager.default, name = url.deletingPathExtension().lastPathComponent

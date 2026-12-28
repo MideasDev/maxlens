@@ -65,6 +65,19 @@ pub struct Scene {
     pub version: String,
     pub saved_by: Vec<String>,
     pub issues: Vec<Issue>,
+    /// Extension of the format it was read from.
+    pub format: &'static str,
+    /// Metres per unit, when the file or its format says so.
+    pub unit: Option<f64>,
+    /// The file does not say which axis points up: `y_up` is what was assumed.
+    pub guess_up: bool,
+    pub y_up: bool,
+    /// Vertex colours are part of the look, not hidden data.
+    pub colors: bool,
+    /// Other files this one refers to, besides textures.
+    pub needs: Vec<String>,
+    /// Those that nobody could supply.
+    pub lacks: Vec<String>,
 }
 
 struct Geo { mesh: Option<PMesh>, shape: Option<Shape>, issues: Vec<Issue>, live: bool }
@@ -282,7 +295,7 @@ fn place(uv: [f32; 2], t: &TexRef) -> [f32; 2] {
     [(r[0] * t.tiling[0] + 0.5) as f32, (r[1] * t.tiling[1] + 0.5) as f32]
 }
 
-fn finish(name: &str, p: &PMesh, slots: Option<&Slots>, wire: usize, mats: &[Material]) -> Mesh {
+pub(crate) fn finish(name: &str, p: &PMesh, slots: Option<&Slots>, wire: usize, mats: &[Material]) -> Mesh {
     let pick = |id: u16| match slots { None => wire, Some(Slots::One(m)) => *m, Some(Slots::Multi(t, n)) => t.get(&id).or_else(|| if *n > 0 { t.get(&(id % *n as u16)) } else { None }).or_else(|| t.values().min()).copied().unwrap_or(wire) };
     let mut t = TriMesh::from_poly(p);
     // Merge the groups that ended up with the same material.
@@ -320,11 +333,26 @@ fn finish(name: &str, p: &PMesh, slots: Option<&Slots>, wire: usize, mats: &[Mat
     Mesh { name: name.into(), tri: t, mats: keys, polys: p.nf(), lo, hi }
 }
 
+/// World transforms, parents first whatever their order in the file.
+pub(crate) fn settle(nodes: &mut Vec<Node>) {
+    let mut done = vec![0u8; nodes.len()];
+    fn world(i: usize, n: &mut Vec<Node>, d: &mut Vec<u8>, depth: usize) {
+        if d[i] != 0 { return }
+        d[i] = 1;
+        let mut w = n[i].local;
+        if let Some(p) = n[i].parent { if depth > 2000 || d[p] == 1 { n[i].parent = None } else { world(p, n, d, depth + 1); w = n[p].world.mul(&w) } }
+        n[i].world = w;
+        d[i] = 2;
+    }
+    for i in 0..nodes.len() { world(i, nodes, &mut done, 0) }
+}
+
+/// Read a 3ds Max scene.
 pub fn load(data: &[u8]) -> Result<Scene, String> {
     let raw = Raw::read(data)?;
     let g = Graph::new(&raw);
     if g.objs.is_empty() { return Err("empty".into()) }
-    let mut out = Scene::default();
+    let mut out = Scene { format: "max", ..Default::default() };
     for s in &raw.summary {
         if let Some(v) = s.strip_prefix("3ds Max Version:") { out.version = v.trim().replace(',', ".") }
         if s.starts_with("User Name=") { out.saved_by.push(s[10..].into()) }
@@ -424,30 +452,14 @@ pub fn load(data: &[u8]) -> Result<Scene, String> {
     for (n, j) in out.nodes.iter_mut().zip(&job_of) {
         if let Some(j) = j { n.mesh = mesh_of[*j]; n.lines = extra[*j].0.clone(); n.issues = extra[*j].1.clone(); if n.mesh.is_some() { n.kind = Kind::Mesh } }
     }
-    // World transforms, parents first whatever their order in the file.
-    let mut done = vec![0u8; out.nodes.len()];
-    fn world(i: usize, n: &mut Vec<Node>, d: &mut Vec<u8>, depth: usize) {
-        if d[i] != 0 { return }
-        d[i] = 1;
-        let mut w = n[i].local;
-        if let Some(p) = n[i].parent { if depth > 2000 || d[p] == 1 { n[i].parent = None } else { world(p, n, d, depth + 1); w = n[p].world.mul(&w) } }
-        n[i].world = w;
-        d[i] = 2;
-    }
-    for i in 0..out.nodes.len() { world(i, &mut out.nodes, &mut done, 0) }
+    settle(&mut out.nodes);
     // Aim cameras and lights at their targets.
     for (k, i) in ids.iter().enumerate() {
         let Some(t) = g.rf(*i, 0) else { continue };
         let target = match g.id(t) { 0x2006 => g.refs(t).into_iter().flatten().find_map(|r| index.get(&r).copied()), _ => None };
         if let Some(t) = target {
             let (p, q) = (out.nodes[k].world.col(3), out.nodes[t].world.col(3));
-            let z = norm(sub(p, q));
-            if len(z) < 0.5 { continue }
-            let mut x = norm(cross([0., 0., 1.], z));
-            if len(x) < 0.5 { x = [1., 0., 0.] }
-            let y = cross(z, x);
-            let mut w = Mat::translate(p);
-            for r in 0..3 { w.0[r][0] = x[r]; w.0[r][1] = y[r]; w.0[r][2] = z[r] }
+            let Some(w) = Mat::aim(p, q) else { continue };
             out.nodes[k].world = w;
             if let Some(pw) = out.nodes[k].parent.map(|p| out.nodes[p].world).unwrap_or(Mat::ID).inv() { out.nodes[k].local = pw.mul(&w) }
             if let Some(c) = &mut out.nodes[k].camera { c.distance = len(sub(p, q)) }

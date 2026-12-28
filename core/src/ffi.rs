@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! C interface shared by the macOS app (static library) and the web app (WebAssembly).
-use crate::build::{self, *};
+use crate::build::*;
 use crate::export::{self, json_str, Options};
 use crate::images::*;
+use crate::import;
 use std::fmt::Write;
 use std::sync::Arc;
 
-pub struct Doc { scene: Scene, json: Vec<u8>, prepared: Vec<Prepared>, out: Vec<(String, Vec<u8>)>, cache: Cache }
+pub struct Doc { scene: Scene, json: Vec<u8>, prepared: Vec<Prepared>, out: Vec<(String, Vec<u8>)>, cache: Cache,
+    /// Kept only while the file may have to be read again.
+    source: Vec<u8>, side: std::collections::HashMap<String, Vec<u8>> }
 
 #[no_mangle]
 pub extern "C" fn ml_alloc(n: usize) -> *mut u8 { let mut v = Vec::<u8>::with_capacity(n.max(1)); let p = v.as_mut_ptr(); std::mem::forget(v); p }
@@ -18,17 +21,52 @@ pub unsafe extern "C" fn ml_dealloc(p: *mut u8, n: usize) { drop(Vec::from_raw_p
 
 fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] { if p.is_null() || n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } } }
 
+fn read(d: &[u8], o: &import::Open) -> Result<Scene, i32> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| import::load(d, o))).unwrap_or_else(|_| Err("damaged".into())).map_err(|e| match e.as_str() { "unknown" | "not-ole" => 1, "empty" => 3, "needs" => 4, "points" => 5, "old" => 6, "compressed" => 7, _ => 2 })
+}
+
 /// Returns a document, or null with an error code in `err`:
-/// 1 not a .max file, 2 incomplete or damaged, 3 empty scene.
+/// 1 not a supported file, 2 incomplete or damaged, 3 empty scene, 4 a file it depends on is missing,
+/// 5 only points, 6 version too old, 7 compressed in a way that is not supported.
+///
+/// When the JSON lists `needs`, the scene is still empty: hand over those files with `ml_side` and call `ml_reload`.
 #[no_mangle]
 pub extern "C" fn ml_open(p: *const u8, n: usize, err: *mut i32) -> *mut Doc {
-    let r = std::panic::catch_unwind(|| build::load(slice(p, n))).unwrap_or_else(|_| Err("damaged".into()));
-    let code = match r {
-        Ok(scene) => { let mut d = Doc { scene, json: vec![], prepared: vec![], out: vec![], cache: Cache::default() }; d.json = describe(&d.scene).into_bytes(); return Box::into_raw(Box::new(d)) }
-        Err(e) => match e.as_str() { "not-ole" => 1, "empty" => 3, _ => 2 },
-    };
-    if !err.is_null() { unsafe { *err = code } }
-    std::ptr::null_mut()
+    let d = slice(p, n);
+    match read(d, &import::Open::default()) {
+        Ok(scene) => {
+            let source = if scene.guess_up || !scene.needs.is_empty() { d.to_vec() } else { vec![] };
+            let mut d = Doc { scene, json: vec![], prepared: vec![], out: vec![], cache: Cache::default(), source, side: Default::default() };
+            d.json = describe(&d.scene).into_bytes();
+            Box::into_raw(Box::new(d))
+        }
+        Err(e) => { if !err.is_null() { unsafe { *err = e } } std::ptr::null_mut() }
+    }
+}
+/// Contents of the `i`-th file of `needs`.
+#[no_mangle]
+pub extern "C" fn ml_side(d: &mut Doc, i: usize, p: *const u8, n: usize) { if let Some(name) = d.scene.needs.get(i) { d.side.insert(name.clone(), slice(p, n).to_vec()); } }
+/// Read the file again with everything supplied. `up`: 0 the usual axis for the format, 1 Y, 2 Z. Returns 0 or an error code of `ml_open`.
+#[no_mangle]
+pub extern "C" fn ml_reload(d: &mut Doc, up: i32) -> i32 {
+    if d.source.is_empty() || (up == 0 && d.scene.needs.is_empty()) { return 0 }
+    let o = import::Open { side: std::mem::take(&mut d.side), y_up: match up { 1 => Some(true), 2 => Some(false), _ => None }, last: true };
+    let r = read(&d.source, &o);
+    d.side = o.side;
+    match r {
+        Ok(s) => { d.scene = s; d.scene.lacks = d.scene.needs.iter().filter(|n| !d.side.contains_key(*n)).cloned().collect(); d.prepared.clear(); d.cache = Cache::default(); d.json = describe(&d.scene).into_bytes(); if !d.scene.guess_up { d.source = vec![] } 0 }
+        Err(e) => e,
+    }
+}
+/// Supply the files in `needs` from the folder of the scene. Returns how many were found.
+#[cfg(not(target_arch = "wasm32"))]
+#[no_mangle]
+pub extern "C" fn ml_find_sides(d: &mut Doc, path: *const u8, n: usize) -> i32 {
+    let p = String::from_utf8_lossy(slice(path, n)).to_string();
+    let f = crate::locate::sides(std::path::Path::new(&p), &d.scene.needs);
+    let n = f.len() as i32;
+    d.side.extend(f);
+    n
 }
 /// # Safety: `d` must come from `ml_open` and not be used afterwards.
 #[no_mangle]
@@ -114,7 +152,8 @@ fn f(v: f64) -> String { if v.is_finite() { format!("{}", v as f32) } else { "0"
 fn list<T>(i: impl Iterator<Item = T>, g: impl Fn(T) -> String) -> String { i.map(g).collect::<Vec<_>>().join(",") }
 
 pub fn describe(s: &Scene) -> String {
-    let mut j = format!("{{\"version\":{},\"textures\":[{}],\"meshes\":[", json_str(&s.version), list(s.textures.iter(), |t| json_str(t)));
+    let issue = |i: &Issue| format!("{{\"code\":\"{}\",\"what\":{}}}", i.code, json_str(&i.what));
+    let mut j = format!("{{\"version\":{},\"format\":\"{}\",\"by\":{},\"unit\":{},\"guessUp\":{},\"yUp\":{},\"colors\":{},\"needs\":[{}],\"lacks\":[{}],\"issues\":[{}],\"textures\":[{}],\"inside\":[{}],\"meshes\":[", json_str(&s.version), s.format, json_str(if s.format == "max" { "" } else { s.saved_by.first().map_or("", |s| s) }), s.unit.map_or("null".into(), |u| u.to_string()), s.guess_up, s.y_up, s.colors, list(s.needs.iter(), |t| json_str(t)), list(s.lacks.iter(), |t| json_str(t)), list(s.issues.iter(), issue), list(s.textures.iter(), |t| json_str(t)), list(s.images.iter(), |i| i.is_some().to_string()));
     j += &list(s.meshes.iter(), |m| format!("{{\"name\":{},\"tris\":{},\"polys\":{},\"verts\":{},\"min\":[{}],\"max\":[{}],\"mats\":[{}]}}", json_str(&m.name), m.tri.tri_count(), m.polys, m.tri.pos.len(), list(m.lo.iter(), |v| f(*v as f64)), list(m.hi.iter(), |v| f(*v as f64)), list(m.mats.iter(), |v| v.to_string())));
     j += "],\"materials\":[";
     j += &list(s.materials.iter(), |m| {
@@ -125,7 +164,13 @@ pub fn describe(s: &Scene) -> String {
     for (i, n) in s.nodes.iter().enumerate() {
         if i > 0 { j.push(',') }
         let kind = match n.kind { Kind::Group => "group", Kind::Mesh => "mesh", Kind::Shape => "shape", Kind::Camera => "camera", Kind::Light => "light", Kind::Helper => "helper" };
-        let _ = write!(j, "{{\"name\":{},\"parent\":{},\"kind\":\"{kind}\",\"class\":{},\"layer\":{},\"hidden\":{},\"mesh\":{},\"world\":[{}],\"modifiers\":[{}],\"issues\":[{}]", json_str(&n.name), n.parent.map_or(-1, |p| p as i64), json_str(&n.class), json_str(&n.layer), n.hidden, n.mesh.map_or(-1, |p| p as i64), list(n.world.cols16().iter(), |v| f(*v)), list(n.modifiers.iter(), |v| json_str(v)), list(n.issues.iter(), |i| format!("{{\"code\":\"{}\",\"what\":{}}}", i.code, json_str(&i.what))));
+        let _ = write!(j, "{{\"name\":{},\"parent\":{},\"kind\":\"{kind}\",\"class\":{},\"layer\":{},\"hidden\":{},\"mesh\":{},\"world\":[{}],\"modifiers\":[{}],\"issues\":[{}]", json_str(&n.name), n.parent.map_or(-1, |p| p as i64), json_str(&n.class), json_str(&n.layer), n.hidden, n.mesh.map_or(-1, |p| p as i64), list(n.world.cols16().iter(), |v| f(*v)), list(n.modifiers.iter(), |v| json_str(v)), list(n.issues.iter(), issue));
+        if let Some(m) = n.mesh {
+            // Exact limits in the scene; those of the rotated box around the mesh would be too large.
+            let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+            for p in &s.meshes[m].tri.pos { let p = n.world.pt(p.map(|c| c as f64)); for c in 0..3 { lo[c] = lo[c].min(p[c]); hi[c] = hi[c].max(p[c]) } }
+            let _ = write!(j, ",\"box\":[{}]", list(lo.iter().chain(&hi), |v| f(*v)));
+        }
         if let Some(c) = &n.camera { let _ = write!(j, ",\"camera\":{{\"hfov\":{},\"distance\":{}}}", f(c.hfov), f(c.distance)); }
         if let Some(l) = &n.light { let _ = write!(j, ",\"light\":{{\"kind\":\"{}\",\"color\":[{}],\"power\":{},\"on\":{}}}", l.kind, list(l.color.iter(), |v| f(*v)), f(l.power), l.on); }
         if n.mesh.is_none() && !n.lines.is_empty() { let _ = write!(j, ",\"lines\":[{}]", list(n.lines.iter(), |l| format!("{{\"closed\":{},\"p\":[{}]}}", l.1, list(l.0.iter().flatten(), |v| f(*v as f64))))); }

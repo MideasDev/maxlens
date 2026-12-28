@@ -3,7 +3,7 @@
 
 // What turns the page into an installed app: offline copy, install button and opening files from the desktop.
 export function setupApp({ accept, embedded, installButton, updateBox }) {
-  // Double-clicked .max files (Chrome and Edge on Windows, Linux, macOS and ChromeOS).
+  // Double-clicked files (Chrome and Edge on Windows, Linux, macOS and ChromeOS).
   window.launchQueue?.setConsumer(async ({ files }) => {
     if (files?.length) accept(await Promise.all(files.map(h => h.getFile())))
   })

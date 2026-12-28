@@ -12,6 +12,7 @@ fn dump(c: &Chunk, depth: usize, max: usize) {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.get(1).map(|s| s.as_str()) == Some("convert") { return convert(&a[2..]) }
+    if a.get(1).map(|s| s.as_str()) == Some("measure") { return measure() }
     let data = std::fs::read(&a[2]).unwrap();
     let raw = Raw::read(&data).unwrap();
     let g = Graph::new(&raw);
@@ -33,15 +34,54 @@ fn main() {
     }
 }
 
-/// maxlens convert <in.max> <out dir> <formats,comma> [metres per unit]
+fn open(p: &std::path::Path) -> Result<maxcore::build::Scene, String> {
+    use maxcore::{import, locate};
+    let d = std::fs::read(p).map_err(|e| e.to_string())?;
+    let s = import::load(&d, &Default::default())?;
+    if s.needs.is_empty() { return Ok(s) }
+    import::load(&d, &import::Open { side: locate::sides(p, &s.needs).into_iter().collect(), y_up: None, last: true })
+}
+
+/// Reads paths from standard input and prints what each file contains, one JSON object per line. Used to compare formats.
+fn measure() {
+    use maxcore::{export::json_str, locate, math::*};
+    let files: Vec<String> = std::io::stdin().lines().map_while(Result::ok).filter(|l| !l.is_empty()).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|sc| for _ in 0..6 { sc.spawn(|| while let Some(f) = files.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+        let t = std::time::Instant::now();
+        let p = std::path::Path::new(f);
+        let r = std::panic::catch_unwind(|| open(p)).unwrap_or(Err("panic".into()));
+        let mut s = match r { Ok(s) => s, Err(e) => { println!("{{\"file\":{},\"error\":{}}}", json_str(f), json_str(&e)); continue } };
+        let ms = t.elapsed().as_millis();
+        let found = locate::attach(&mut s, p, &[]);
+        let u = s.unit.unwrap_or(if s.format == "3ds" { 0.0254 } else { 1. });
+        let (mut lo, mut hi, mut area, mut tris, mut out, mut objs) = ([f64::MAX; 3], [f64::MIN; 3], 0., 0, 0, 0);
+        for n in s.nodes.iter().filter(|n| !n.hidden) { if let Some(m) = n.mesh { objs += 1; let m = &s.meshes[m].tri; let nm = n.world.normals(); let w = Mat::scale([u; 3]).mul(&n.world); for t in m.groups.iter().flat_map(|g| g.idx.chunks_exact(3)) {
+            let q = [t[0], t[1], t[2]].map(|i| w.pt(m.pos[i as usize].map(|c| c as f64)));
+            for p in q { for c in 0..3 { lo[c] = lo[c].min(p[c]); hi[c] = hi[c].max(p[c]) } }
+            let x = mul(cross(sub(q[1], q[0]), sub(q[2], q[0])), if w.det() < 0. { -0.5 } else { 0.5 });
+            area += len(x);
+            // How much of the surface has normals pointing away from its winding.
+            let v = t.iter().fold([0.; 3], |a, i| add(a, nm.dir(m.nrm[*i as usize].map(|c| c as f64))));
+            let side = len(sub(q[1], q[0])).max(len(sub(q[2], q[0])));
+            // Slivers have no reliable direction.
+            if len(x) > 1e-5 * side * side && dot(v, x) < -0.05 * len(v) * len(x) { out += 1 }
+            tris += 1;
+        } } }
+        let f3 = |v: V3| format!("[{:.5},{:.5},{:.5}]", v[0], v[1], v[2]);
+        println!("{{\"file\":{},\"format\":\"{}\",\"objects\":{objs},\"tris\":{tris},\"lo\":{},\"hi\":{},\"area\":{area:.6},\"inverted\":{out},\"materials\":{},\"textures\":{},\"found\":{found},\"uv\":{},\"ms\":{ms},\"issues\":[{}]}}", json_str(f), s.format, f3(lo), f3(hi), s.materials.len(), s.textures.len(), s.meshes.iter().any(|m| m.tri.uv.is_some()), s.issues.iter().chain(s.nodes.iter().flat_map(|n| &n.issues)).map(|i| json_str(&format!("{}:{}", i.code, i.what))).collect::<Vec<_>>().join(","));
+    }); });
+}
+
+/// maxlens convert <in> <out dir> <formats,comma> [metres per unit]
 fn convert(a: &[String]) {
-    use maxcore::{build, export::*, locate};
+    use maxcore::{export::*, locate};
     let t = std::time::Instant::now();
     let p = std::path::Path::new(&a[0]);
-    let mut s = match build::load(&std::fs::read(p).unwrap()) { Ok(s) => s, Err(e) => { eprintln!("error: {e}"); std::process::exit(1) } };
+    let mut s = match open(p) { Ok(s) => s, Err(e) => { eprintln!("error: {e}"); std::process::exit(1) } };
     let t1 = t.elapsed();
     let n = locate::attach(&mut s, p, &[]);
-    let o = Options { unit: a.get(3).and_then(|v| v.parse().ok()).unwrap_or(0.0254), ..Default::default() };
+    let o = Options { unit: a.get(3).and_then(|v| v.parse().ok()).or(s.unit).unwrap_or(if matches!(s.format, "max" | "3ds") { 0.0254 } else { 1. }), ..Default::default() };
     let stem = p.file_stem().unwrap().to_string_lossy();
     let tris: usize = s.nodes.iter().filter_map(|n| n.mesh).map(|m| s.meshes[m].tri.tri_count()).sum();
     println!("{} v{} nodes {} meshes {} tris {} materials {} textures {}/{} parsed in {:?}", stem, s.version, s.nodes.len(), s.meshes.len(), tris, s.materials.len(), n, s.textures.len(), t1);

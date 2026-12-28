@@ -10,6 +10,7 @@ let compiled
 const engine = () => (compiled ??= fetch(wasmUrl).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)).catch(e => { compiled = undefined; throw e }))
 setTimeout(() => engine().catch(() => {}), 1500)
 const docs = new Map()
+const ERRORS = ['', 'unknown', 'damaged', 'empty', 'needs', 'points', 'old', 'compressed']
 const enc = new TextEncoder(), dec = new TextDecoder()
 
 class Doc {
@@ -23,13 +24,22 @@ class Doc {
     const p = this.put(data)
     this.d = this.x.ml_open(p, data.length, this.n)
     this.free(p, data.length)
-    if (!this.d) throw ['', 'notMax', 'damaged', 'empty'][this.len()] || 'damaged'
-    this.info = JSON.parse(dec.decode(this.bytes(this.x.ml_json(this.d, this.n))))
+    if (!this.d) throw ERRORS[this.len()] || 'damaged'
+    this.describe()
+  }
+  describe() { this.info = JSON.parse(dec.decode(this.bytes(this.x.ml_json(this.d, this.n)))) }
+  /** Read again with the files the scene depends on (.mtl, .bin) or with another up axis. */
+  complete(sides, up) {
+    if (!this.info.needs.length && !(up && this.info.guessUp)) return
+    for (const s of sides) { const i = this.info.needs.indexOf(s.name), b = new Uint8Array(s.data), p = this.put(b); if (i >= 0) this.x.ml_side(this.d, i, p, b.length); this.free(p, b.length) }
+    const e = this.x.ml_reload(this.d, up)
+    if (e) throw ERRORS[e] || 'damaged'
+    this.describe()
   }
   meshes() {
     return this.info.meshes.map((m, i) => {
       const a = k => new Float32Array(this.bytes(this.x.ml_attr(this.d, i, k, this.n), 4).buffer)
-      return { pos: a(0), nrm: a(1), uv: a(2), groups: m.mats.map((_, g) => new Uint32Array(this.bytes(this.x.ml_index(this.d, i, g, this.n), 4).buffer)) }
+      return { pos: a(0), nrm: a(1), uv: a(2), col: this.info.colors ? a(3) : null, groups: m.mats.map((_, g) => new Uint32Array(this.bytes(this.x.ml_index(this.d, i, g, this.n), 4).buffer)) }
     })
   }
   texture(i, data) { const p = this.put(data); this.x.ml_set_texture(this.d, i, p, data.length); this.free(p, data.length) }
@@ -54,23 +64,27 @@ class Doc {
   }
 }
 
-const make = async data => { const d = new Doc(await WebAssembly.instantiate(await engine(), {})); d.open(new Uint8Array(data)); return d }
+const start = async data => { const d = new Doc(await WebAssembly.instantiate(await engine(), {})); d.open(new Uint8Array(data)); return d }
+const make = async ({ data, sides = [], ups = {} }) => { const d = await start(data); d.complete(sides, ups[d.info.format] || 0); return d }
 const buffers = (v, set = new Set()) => {
   if (ArrayBuffer.isView(v)) set.add(v.buffer); else if (Array.isArray(v)) v.forEach(x => buffers(x, set)); else if (v && typeof v === 'object') Object.values(v).forEach(x => buffers(x, set))
   return set
 }
 
 const jobs = {
-  async open({ id, data, textures = [] }) {
-    const d = await make(data)
+  async open({ id, textures = [], ...file }) {
+    const d = await make(file)
     docs.set(id, d)
     for (const t of textures) d.texture(t.index, new Uint8Array(t.data))
     return { info: d.info, meshes: d.meshes(), looks: d.looks() }
   },
-  names: async ({ data }) => (await make(data)).info.textures,
+  /** Other files a scene cannot be read without, or would lose its materials. */
+  needs: async ({ data }) => (await start(data)).info.needs,
+  /** Texture files to look for: those already inside the file are left out. */
+  names: async file => { const { textures, inside } = (await make(file)).info; return textures.map((t, i) => inside[i] ? null : t) },
   textures({ id, textures }) { const d = docs.get(id); for (const t of textures) d.texture(t.index, new Uint8Array(t.data)); return d.looks() },
   convert({ id, formats, stem, options }) { const d = docs.get(id); return formats.flatMap(f => d.convert(f, stem, options)) },
-  async batch({ data, textures, formats, stem, options }) { const d = await make(data); for (const t of textures) d.texture(t.index, new Uint8Array(t.data)); return formats.flatMap(f => d.convert(f, stem, options)) },
+  async batch({ textures, formats, stem, options, units, ...file }) { const d = await make(file); options.unit = units[d.info.format] ?? d.info.unit ?? units.other; for (const t of textures) d.texture(t.index, new Uint8Array(t.data)); return formats.flatMap(f => d.convert(f, stem, options)) },
   close({ id }) { docs.delete(id) },
 }
 let line = Promise.resolve()

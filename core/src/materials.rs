@@ -24,6 +24,16 @@ pub struct TexRef {
     pub channel: i32,
     pub tint: Option<[f64; 3]>,
     pub amount: f64,
+    /// Which part of the image to read: 0 brightness, 1–3 red, green or blue (times the material's own factor), 4 only its alpha channel.
+    pub pick: u8,
+}
+impl TexRef {
+    pub fn new(tex: usize) -> TexRef { TexRef { tex, offset: [0.; 2], tiling: [1.; 2], angle: 0., mirror: [false; 2], wrap: [true; 2], channel: 1, tint: None, amount: 1., pick: 0 } }
+    /// Placement given as `uv * scale + shift`.
+    pub fn placed(mut self, scale: [f64; 2], shift: [f64; 2]) -> TexRef {
+        for k in 0..2 { if scale[k].abs() > 1e-9 && scale[k].is_finite() && shift[k].is_finite() && (scale[k] != 1. || shift[k] != 0.) { self.tiling[k] = scale[k]; self.offset[k] = (0.5 - shift[k]) / scale[k] - 0.5; } }
+        self
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -111,7 +121,7 @@ impl<'g, 'a> Reader<'g, 'a> {
         match self.g.id(i) {
             0x240 => {
                 let p = self.path(i, 3)?;
-                let mut t = TexRef { tex: self.texture(p), offset: [0.; 2], tiling: [1.; 2], angle: 0., mirror: [false; 2], wrap: [true; 2], channel: 1, tint: None, amount: 1. };
+                let mut t = TexRef::new(self.texture(p));
                 if let Some(u) = at(0).filter(|u| self.g.sup(*u) == 0xC20) { self.placement(u, &mut t) }
                 return Some(Tex::Map(t, false));
             }
@@ -135,7 +145,7 @@ impl<'g, 'a> Reader<'g, 'a> {
             return Some(Tex::Map(t, n || normal));
         } }
         for b in &blocks { if let Some(p) = self.path(*b, 1).filter(|p| is_image(p)) {
-            let t = TexRef { tex: self.texture(p), offset: [0.; 2], tiling: [1.; 2], angle: 0., mirror: [false; 2], wrap: [true; 2], channel: 1, tint: None, amount: 1. };
+            let t = TexRef::new(self.texture(p));
             return Some(Tex::Map(t, normal));
         } }
         // Procedurals become the average of their colours.
@@ -361,7 +371,7 @@ impl<'g, 'a> Reader<'g, 'a> {
     fn deep(&mut self, i: usize) -> Option<TexRef> {
         if let Some(t) = self.map(Some(i)) { return Some(t) }
         let p = self.path(i, 5).filter(|p| is_image(p))?;
-        Some(TexRef { tex: self.texture(p), offset: [0.; 2], tiling: [1.; 2], angle: 0., mirror: [false; 2], wrap: [true; 2], channel: 1, tint: None, amount: 1. })
+        Some(TexRef::new(self.texture(p)))
     }
 
     /// Specular/gloss parameters to metallic–roughness.

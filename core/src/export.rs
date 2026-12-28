@@ -76,7 +76,7 @@ fn baked<'a>(s: &'a Scene, o: &'a Options, y_up: bool, scale: f64) -> impl Itera
         Some((n, m, w, w.det() < 0.))
     })
 }
-fn nmat(w: &Mat) -> Mat { w.inv().map(|i| { let mut m = Mat::ID; for r in 0..3 { for c in 0..3 { m.0[r][c] = i.0[c][r] } } m }).unwrap_or(Mat::ID) }
+fn nmat(w: &Mat) -> Mat { w.normals() }
 
 // ---------------------------------------------------------------- GLB
 
@@ -290,7 +290,15 @@ fn obj(s: &Scene, stem: &str, o: &Options) -> Files {
     for (n, m, w, flip) in baked(s, o, o.y_up.unwrap_or(true), o.unit) {
         let _ = writeln!(t, "o {}", safe(&n.name, "object"));
         let (pos, faces) = topology(m);
-        for v in &pos { let v = w.pt(v.map(|c| c as f64)); let _ = writeln!(t, "v {} {} {}", v[0] as f32, v[1] as f32, v[2] as f32); }
+        // Widely understood extension: a colour after each position.
+        let mut tint: Vec<[f32; 3]> = vec![];
+        if let Some(c) = m.tri.col.as_ref().filter(|_| s.colors) { tint = vec![[1.; 3]; pos.len()]; for (v, i) in faces.iter().flatten().flatten() { tint[*v as usize] = c[*i as usize].map(|c| c.max(0.).powf(1. / 2.2)) } }
+        for (k, v) in pos.iter().enumerate() {
+            let v = w.pt(v.map(|c| c as f64));
+            let _ = write!(t, "v {} {} {}", v[0] as f32, v[1] as f32, v[2] as f32);
+            if let Some(c) = tint.get(k) { let _ = write!(t, " {:.4} {:.4} {:.4}", c[0], c[1], c[2]); }
+            t.push('\n');
+        }
         if let Some(u) = &m.tri.uv { for u in u { let _ = writeln!(t, "vt {} {}", u[0], u[1]); } }
         let nm = nmat(&w);
         for v in &m.tri.nrm { let v = norm(nm.dir(v.map(|c| c as f64))); let _ = writeln!(t, "vn {:.5} {:.5} {:.5}", v[0], v[1], v[2]); }
@@ -358,7 +366,8 @@ fn ply(s: &Scene, o: &Options) -> Vec<u8> {
     for (_, m, w, flip) in baked(s, o, o.y_up.unwrap_or(false), o.unit) {
         let nm = nmat(&w);
         for (g, mi) in m.tri.groups.iter().zip(&m.mats) {
-            let c = s.factor(&s.materials[*mi]).map(|c| (c.powf(1. / 2.2) * 255.) as u8);
+            let f0 = s.factor(&s.materials[*mi]);
+            let tint = m.tri.col.as_ref().filter(|_| s.colors);
             let mut map = HashMap::new();
             for t in g.idx.chunks_exact(3) {
                 f.push(3u8);
@@ -368,7 +377,8 @@ fn ply(s: &Scene, o: &Options) -> Vec<u8> {
                         let p = w.pt(m.tri.pos[i as usize].map(|c| c as f64));
                         let n = norm(nm.dir(m.tri.nrm[i as usize].map(|c| c as f64)));
                         for x in p.iter().chain(&n) { v.extend((*x as f32).to_le_bytes()) }
-                        v.extend(c);
+                        let c = tint.map_or([1.; 3], |t| t[i as usize].map(|c| c as f64));
+                        v.extend([0, 1, 2].map(|k| ((f0[k] * c[k]).clamp(0., 1.).powf(1. / 2.2) * 255.).round() as u8));
                         nv += 1;
                         nv - 1
                     });

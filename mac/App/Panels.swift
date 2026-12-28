@@ -32,7 +32,7 @@ struct FileRow: View {
     @ViewBuilder private var detail: some View {
         switch item.state {
         case .waiting: Text(L("Leyendo…", "Reading…"))
-        case .ready: Text(L("\(item.objects.formatted()) objetos · \(item.triangles.formatted(.number.notation(.compactName))) triángulos", "\(item.objects.formatted()) objects · \(item.triangles.formatted(.number.notation(.compactName))) triangles"))
+        case .ready: Text((item.format == "max" ? "" : item.format.uppercased() + " · ") + L("\(item.objects.formatted()) objetos · \(item.triangles.formatted(.number.notation(.compactName))) triángulos", "\(item.objects.formatted()) objects · \(item.triangles.formatted(.number.notation(.compactName))) triangles"))
         case .failed(let e): Text(e).help(e)
         }
     }
@@ -58,9 +58,11 @@ struct Inspector: View {
 struct SceneInfo: View {
     @EnvironmentObject var model: Model
     @ObservedObject var opened: Opened
+    @ObservedObject var item: Item
+    init(opened: Opened) { self.opened = opened; item = opened.item }
     private var size: String {
         guard let b = opened.builder.bounds(nil) else { return "—" }
-        let s = (b.max - b.min) * Float(model.metres), k: (Float, String) = s.max() < 0.02 ? (1000, "mm") : s.max() < 1 ? (100, "cm") : (1, "m")
+        let s = (b.max - b.min) * Float(SceneUnit.all.first { $0.id == item.unit }?.metres ?? 1), k: (Float, String) = s.max() < 0.02 ? (1000, "mm") : s.max() < 1 ? (100, "cm") : (1, "m")
         // SceneKit is Y up: width × depth × height
         return [s.x, s.z, s.y].map { Double($0 * k.0).formatted(.number.precision(.significantDigits(1...4))) }.joined(separator: " × ") + " \(k.1)"
     }
@@ -71,12 +73,17 @@ struct SceneInfo: View {
     }
     var body: some View {
         let d = opened.document, i = d.info
-        let issues = Dictionary(grouping: i.nodes.flatMap { n in n.issues.map { ($0, n.name) } }, by: { $0.0 }).sorted { ($0.key.serious ? 0 : 1, $0.key.text) < ($1.key.serious ? 0 : 1, $1.key.text) }
+        let missing = i.lacks + opened.missing, total = i.needs.count + i.textures.count
+        let issues = Dictionary(grouping: i.issues.map { ($0, "") } + i.nodes.flatMap { n in n.issues.map { ($0, n.name) } }, by: { $0.0 }).sorted { ($0.key.serious ? 0 : 1, $0.key.text) < ($1.key.serious ? 0 : 1, $1.key.text) }
         Form {
             Section(L("Archivo", "File")) {
-                LabeledContent(L("Guardado con", "Saved with"), value: release)
+                if i.format == "max" { LabeledContent(L("Guardado con", "Saved with"), value: release) } else {
+                    LabeledContent(L("Formato", "Format"), value: i.format == "fbx" ? "FBX \(i.version)" : i.format == "gltf" ? "glTF" : i.format.uppercased())
+                    if !i.by.isEmpty { LabeledContent(L("Guardado con", "Saved with")) { Text(i.by).lineLimit(1).truncationMode(.tail).help(i.by) } }
+                }
                 LabeledContent(L("Medidas", "Size"), value: size)
-                Picker(L("Unidad", "Unit"), selection: $model.unit) { ForEach(SceneUnit.all) { Text($0.name).tag($0.id) } }
+                Picker(L("Unidad", "Unit"), selection: Binding { item.unit } set: { model.setUnit($0, item) }) { ForEach(SceneUnit.all) { Text($0.name).tag($0.id) } }
+                if i.guessUp { Picker(L("Eje vertical del archivo", "Up axis of the file"), selection: Binding { i.yUp } set: { model.setUp($0, item) }) { Text("Y").tag(true); Text("Z").tag(false) } }
             }
             Section(L("Contenido", "Contents")) {
                 LabeledContent(L("Objetos", "Objects"), value: d.objects.formatted())
@@ -85,11 +92,11 @@ struct SceneInfo: View {
                 let c = i.nodes.filter { $0.camera != nil }.count, l = i.nodes.filter { $0.light != nil }.count
                 if c + l > 0 { LabeledContent(L("Cámaras y luces", "Cameras and lights"), value: "\(c) · \(l)") }
             }
-            if !i.textures.isEmpty {
+            if total > 0 {
                 Section(L("Texturas", "Textures")) {
-                    LabeledContent(L("Encontradas", "Found"), value: "\(i.textures.count - opened.missing.count) / \(i.textures.count)")
-                    ForEach(opened.missing.prefix(12), id: \.self) { t in Label(t.split(whereSeparator: { "\\/".contains($0) }).last.map(String.init) ?? t, systemImage: "photo.badge.exclamationmark").font(.caption).foregroundStyle(.secondary).help(t).lineLimit(1).truncationMode(.middle) }
-                    if opened.missing.count > 12 { Text(L("y \(opened.missing.count - 12) más", "and \(opened.missing.count - 12) more")).font(.caption).foregroundStyle(.secondary) }
+                    LabeledContent(L("Encontradas", "Found"), value: "\(total - missing.count) / \(total)")
+                    ForEach(missing.prefix(12), id: \.self) { t in Label(t.split(whereSeparator: { "\\/".contains($0) }).last.map(String.init) ?? t, systemImage: "photo.badge.exclamationmark").font(.caption).foregroundStyle(.secondary).help(t).lineLimit(1).truncationMode(.middle) }
+                    if missing.count > 12 { Text(L("y \(missing.count - 12) más", "and \(missing.count - 12) more")).font(.caption).foregroundStyle(.secondary) }
                     if !opened.missing.isEmpty { Button(L("Buscar en una carpeta…", "Look in a folder…")) { model.locateTextures() } }
                 }
             }
@@ -98,7 +105,7 @@ struct SceneInfo: View {
                 ForEach(issues, id: \.key) { k, v in
                     VStack(alignment: .leading, spacing: 2) {
                         Label(k.text, systemImage: k.serious ? "exclamationmark.triangle" : "info.circle").foregroundStyle(k.serious ? .orange : .secondary)
-                        Text(v.prefix(4).map(\.1).joined(separator: ", ") + (v.count > 4 ? "… (\(v.count))" : "")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        if !v[0].1.isEmpty { Text(v.prefix(4).map(\.1).joined(separator: ", ") + (v.count > 4 ? "… (\(v.count))" : "")).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                     }
                 }
             }
@@ -230,7 +237,6 @@ struct OptionsForm: View {
     @EnvironmentObject var model: Model
     var body: some View {
         Form {
-            Picker(L("Unidad de la escena", "Scene unit"), selection: $model.unit) { ForEach(SceneUnit.all) { Text($0.name).tag($0.id) } }
             Picker(L("Eje vertical", "Up axis"), selection: $model.up) { Text(L("El habitual de cada formato", "Usual for each format")).tag(0); Text("Y").tag(1); Text("Z").tag(2) }
             Toggle(L("Incluir texturas", "Include textures"), isOn: $model.textures)
             Toggle(L("Incluir objetos ocultos", "Include hidden objects"), isOn: $model.includeHidden)
