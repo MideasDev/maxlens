@@ -5,24 +5,30 @@
 //   npm --prefix web run build && node site/build.mjs
 // The link for donations goes in config.json. Without it there is no button; `--draft` shows where it will be.
 // The Google Tag Manager id also goes there. count.js loads it with all cookies denied until the visitor accepts, and never under /app/.
+// owner.json ({ name, nif, address, email }) is not in the repository: without it there is no privacy policy or legal notice.
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { build } from '../web/node_modules/vite/dist/node/index.js'
 import { LANGS, TEXT, INPUTS, OUTPUTS, POPULAR } from './content.mjs'
+import { LEGAL, SLUGS } from './legal.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.dirname(here), out = path.join(root, 'dist/site'), app = path.join(root, 'dist/web')
 const CONFIG = JSON.parse(fs.readFileSync(path.join(here, 'config.json'), 'utf8')), GTM = CONFIG.gtm || ''
 const DONATE = CONFIG.donate || (process.argv.includes('--draft') ? '#donate' : '')
 if (GTM && !/^GTM-[A-Z0-9]+$/.test(GTM)) throw new Error('The Tag Manager id looks like GTM-ABC1234')
 if (DONATE && !/^(https:\/\/|#)/.test(DONATE)) throw new Error('The donation link must start with https://')
+const OWNER = fs.existsSync(path.join(here, 'owner.json')) ? JSON.parse(fs.readFileSync(path.join(here, 'owner.json'), 'utf8')) : null
+if (!OWNER) console.warn('No site/owner.json: the privacy policy and the legal notice are left out')
+else for (const k of ['name', 'nif', 'address', 'email']) if (!OWNER[k]) throw new Error(`site/owner.json has no ${k}`)
 const SITE = 'https://maxlens.app', CODE = 'https://github.com/MideasDev/maxlens', TOOLS = { en: 'https://toucankit.com/', es: 'https://toucankit.com/es/', pt: 'https://toucankit.com/pt/', fr: 'https://toucankit.com/fr/', de: 'https://toucankit.com/de/' }
 if (!fs.existsSync(path.join(app, 'index.html'))) { console.error('Build the web app first: npm --prefix web run build'); process.exit(1) }
 
 // Every language must say the same things.
 const shape = v => typeof v === 'function' ? 'f' : Array.isArray(v) ? v.map(shape) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, shape(v[k])])) : typeof v
 for (const l of Object.keys(LANGS)) if (JSON.stringify(shape(TEXT[l])) !== JSON.stringify(shape(TEXT.en))) throw new Error(`Texts of ${l} do not match those of en`)
+const legalPage = (l, kind) => LEGAL[l][kind]({ o: Object.fromEntries(Object.entries(OWNER || {}).map(([k, v]) => [k, esc(v)])), mail: `<a href="mailto:${esc(OWNER?.email ?? '')}">${esc(OWNER?.email ?? '')}</a>`, code: CODE })
 
 fs.rmSync(out, { recursive: true, force: true })
 fs.mkdirSync(path.join(out, 'assets'), { recursive: true })
@@ -36,12 +42,14 @@ const A = {}
 for (const f of fs.readdirSync(path.join(here, 'assets')).filter(f => /\.(webp|woff2|jpg|bin)$/.test(f))) A[f] = put(f, fs.readFileSync(path.join(here, 'assets', f)))
 fs.copyFileSync(path.join(here, 'assets/archivo-LICENSE.txt'), path.join(out, 'assets/archivo-LICENSE.txt'))
 const css = put('site.css', fs.readFileSync(path.join(here, 'site.css'), 'utf8').replace(/url\(([\w.-]+)\)/g, (_, f) => `url(${A[f]})`))
-const done = await build({ configFile: false, logLevel: 'warn', root: here, publicDir: false, resolve: { alias: { three: path.join(root, 'web/node_modules/three') } }, build: { outDir: out, emptyOutDir: false, target: 'es2022', assetsInlineLimit: 0, modulePreload: false, chunkSizeWarningLimit: 900, rollupOptions: { input: path.join(here, 'site.js'), output: { entryFileNames: 'assets/[name].[hash].js', chunkFileNames: 'assets/[name].[hash].js' } } } })
-const js = `/${done.output.find(f => f.isEntry).fileName}`
+const done = await build({ configFile: false, logLevel: 'warn', root: here, publicDir: false, resolve: { alias: { three: path.join(root, 'web/node_modules/three') } }, build: { outDir: out, emptyOutDir: false, target: 'es2022', assetsInlineLimit: 0, modulePreload: false, chunkSizeWarningLimit: 900, rollupOptions: { input: { site: path.join(here, 'site.js'), count: path.join(here, 'count.js') }, output: { entryFileNames: 'assets/[name].[hash].js', chunkFileNames: 'assets/[name].[hash].js' } } } })
+const [js, countJs] = ['site', 'count'].map(n => `/${done.output.find(f => f.isEntry && f.name === n).fileName}`)
 for (const f of ['icon.png', 'icon-192.png', 'icon-square.png']) fs.copyFileSync(path.join(root, 'web/public', f), path.join(out, f))
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const url = l => l === 'en' ? '/' : `/${l}/`
+const legalUrl = (l, kind) => `${url(l)}${SLUGS[kind][l]}/`
+for (const l of Object.keys(LANGS)) for (const k of Object.keys(SLUGS)) if (JSON.stringify(shape(legalPage(l, k))) !== JSON.stringify(shape(legalPage('en', k)))) throw new Error(`The page ${k} of ${l} does not match that of en`)
 const name = f => f === 'max' ? '.max' : f.toUpperCase()
 const icon = '<img src="/icon-192.png" alt="" width="32" height="32">'
 
@@ -58,6 +66,20 @@ const head = (l, t, extra = '') => `<!doctype html>
 <link rel="stylesheet" href="${css}">
 ${extra}</head>
 `
+
+/** The end of every page. `to` gives the address of this same page in another language. */
+function foot(l, to) {
+  const t = TEXT[l]
+  return `<footer>
+  <p class="links">${DONATE ? `<a href="${esc(DONATE)}">${t.donate.cta}</a>` : ''}<a href="${CODE}">${t.foot.code}</a><a href="${TOOLS[l]}">${t.foot.tools}</a></p>
+  <nav class="langs" aria-label="${t.language}">${Object.entries(LANGS).map(([k, n]) => `<a href="${to(k)}" lang="${k}" hreflang="${k}"${k === l ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>
+  <p class="links"><span>${t.foot.by} <a href="https://www.elalmacendeideas.es/">elalmacendeideas.es</a></span>${OWNER ? Object.keys(SLUGS).map(k => `<a href="${legalUrl(l, k)}">${legalPage(l, k).nav}</a>`).join('') : ''}${GTM && `<button id="recount" type="button" hidden>${t.count.again}</button>`}</p>
+  <p class="fine">${t.foot.mark}</p>
+</footer>
+${GTM && `<div id="count" role="region" aria-label="${t.count.again}" data-gtm="${GTM}" hidden><p>${t.count.p} <a href="${OWNER ? `${legalUrl(l, 'privacy')}#cookies` : `${url(l)}#faq`}">${t.count.more}</a></p><div><button type="button" value="no">${t.count.no}</button><button type="button" value="yes">${t.count.yes}</button></div></div>
+`}
+`
+}
 
 function page(l) {
   const t = TEXT[l], go = to => `/app/?lang=${l}${to ? `&amp;to=${to}` : ''}`
@@ -144,23 +166,39 @@ ${INPUTS.map(f => `  <tr><th scope="row">${f === 'glb' ? 'GLB, glTF' : name(f)}<
 
 <section class="faq" id="faq">
   <h2>${t.faq.h2}</h2>
-  <div>${/* the last question is the one about cookies */ t.faq.items.map(([q, a], i) => `<details${i === t.faq.items.length - 1 ? ' id="cookies"' : ''}><summary>${q}</summary><p>${a}</p></details>`).join('\n')}</div>
+  <div>${t.faq.items.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n')}</div>
 </section>
 
 <section class="end"><h2>${t.end.h2}</h2><a class="btn" href="${go()}">${t.end.cta}</a></section>
 </main>
-<footer>
-  <p class="links">${DONATE ? `<a href="${esc(DONATE)}">${t.donate.cta}</a>` : ''}<a href="${CODE}">${t.foot.code}</a><a href="${TOOLS[l]}">${t.foot.tools}</a></p>
-  <nav class="langs" aria-label="${t.language}">${Object.entries(LANGS).map(([k, n]) => `<a href="${url(k)}" lang="${k}" hreflang="${k}"${k === l ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>
-  <p class="links"><span>${t.foot.by} <a href="https://www.elalmacendeideas.es/">elalmacendeideas.es</a></span>${GTM && `<button id="recount" type="button" hidden>${t.count.again}</button>`}</p>
-  <p class="fine">${t.foot.mark}</p>
-</footer>
-${GTM && `<div id="count" role="region" aria-label="${t.count.again}" data-gtm="${GTM}" hidden><p>${t.count.p} <a href="#cookies">${t.count.more}</a></p><div><button type="button" value="no">${t.count.no}</button><button type="button" value="yes">${t.count.yes}</button></div></div>
-`}</body>
+${foot(l, url)}</body>
 </html>
 `
 }
 
+/** Privacy policy and legal notice: to be read, not to be found in a search, since they carry personal details. */
+function plain(l, kind) {
+  const t = TEXT[l], p = legalPage(l, kind)
+  const body = b => typeof b === 'string' ? b : `${b.before}<table><thead><tr>${b.head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${b.rows.map(([n, ...c]) => `<tr><th scope="row">${n}</th>${c.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+  return head(l, { title: `${p.h1} | MaxLens` }, `<meta name="robots" content="noindex">
+<link rel="canonical" href="${SITE}${legalUrl(l, kind)}">
+${GTM && `<script type="module" src="${countJs}"></script>
+`}`) + `<body>
+<a class="skip" href="#main">${t.skip}</a>
+<header class="top"><a class="brand" href="${url(l)}">${icon}<b>MaxLens</b></a><a class="btn small" href="/app/?lang=${l}">${t.nav.app}</a></header>
+<main id="main" class="plain">
+<h1>${p.h1}</h1>
+<p class="note">${LEGAL[l].updated}</p>
+<p>${p.intro}</p>
+${p.parts.map(([h, b]) => `<h2${b.cookies ? ' id="cookies"' : ''}>${h}</h2>\n${body(b)}`).join('\n')}
+<p><a class="more" href="${url(l)}">${LEGAL[l].back}</a></p>
+</main>
+${foot(l, k => legalUrl(k, kind))}</body>
+</html>
+`
+}
+
+if (OWNER) for (const l of Object.keys(LANGS)) for (const k of Object.keys(SLUGS)) { const d = path.join(out, legalUrl(l, k)); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'index.html'), plain(l, k)) }
 for (const l of Object.keys(LANGS)) { const d = path.join(out, url(l)); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'index.html'), page(l)) }
 fs.writeFileSync(path.join(out, '404.html'), head('en', { title: `MaxLens: ${TEXT.en.lost.h1}` }, '<meta name="robots" content="noindex">\n') + `<body class="lost"><main>${icon}${Object.keys(LANGS).map(l => `<p lang="${l}">${TEXT[l].lost.h1}. <a href="${url(l)}">${TEXT[l].lost.back}</a></p>`).join('')}</main></body></html>\n`)
 fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`)

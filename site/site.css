@@ -98,3 +98,7 @@ footer { padding: 34px var(--pad) 44px; display: grid; gap: 18px; font-size: .92
 #recount { padding: 0; border: 0; background: none; font: inherit; color: var(--soft); text-decoration: underline; cursor: pointer }
 #count { position: fixed; z-index: 6; left: 16px; bottom: 16px; width: min(400px, 100% - 32px); padding: 16px 18px; background: #1a2f36; color: #edf5f4; border: 1px solid #37525a; border-radius: 12px; box-shadow: 0 10px 34px #0007; font-size: .9rem; line-height: 1.45 } #count[hidden] { display: none }
 #count div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px } #count button { padding: .6em 1em; border: 1px solid #7fe0d6; border-radius: 9px; background: none; color: #7fe0d6; font: inherit; font-weight: 640; cursor: pointer } #count button:hover { background: #7fe0d61f }
+
+.plain { max-width: calc(46em + 2 * var(--pad)); margin-inline: auto; padding: clamp(104px, 12vw, 150px) var(--pad) var(--gap) } .plain h1 { font-size: clamp(1.9rem, 4.4vw, 3rem); line-height: 1.06; margin-bottom: 14px } .plain h2 { font-size: 1.3rem; line-height: 1.2; margin: 2em 0 .5em; scroll-margin-top: 84px }
+.plain p, .plain ul { margin-bottom: .9em; overflow-wrap: anywhere } .plain ul { padding-left: 1.2em; display: grid; gap: .45em } .plain table { width: 100%; margin-block: 1.1em; font-size: .93em } .plain .more { display: inline-block; margin-top: 1.6em }
+.plain tbody tr:first-child th { color: inherit }

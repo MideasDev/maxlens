@@ -5,3 +5,5 @@ node_modules/
 web/.test/
 web/src/maxcore.wasm
 .DS_Store
+# The name, tax ID and address of the owner go in the website, not in the repository
+site/owner.json

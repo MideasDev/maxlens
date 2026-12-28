@@ -30,7 +30,6 @@ if (box) {
   }
   box.querySelector('[value=yes]').onclick = () => answer(true)
   box.querySelector('[value=no]').onclick = () => answer(false)
-  box.querySelector('a').onclick = () => { document.querySelector('#cookies').open = true }
   const again = document.querySelector('#recount')
   again.hidden = false; again.onclick = () => { box.hidden = false; box.querySelector('button').focus() }
 }
