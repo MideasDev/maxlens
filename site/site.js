@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 MaxLens contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import './count.js'
+
 const $ = s => document.querySelector(s), stage = $('.stage'), html = document.documentElement
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 900px)').matches
 let house

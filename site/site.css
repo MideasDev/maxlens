@@ -94,3 +94,7 @@ footer { padding: 34px var(--pad) 44px; display: grid; gap: 18px; font-size: .92
   .popular ul { grid-template-columns: 1fr 1fr } .platforms dl { grid-template-columns: 1fr 1fr } .platforms dl > div:nth-child(odd) { padding-left: 0; border-left: 0 }
 }
 @media (max-width: 520px) { .popular ul { grid-template-columns: 1fr } th, td { display: block; width: auto } tbody th { border: 0; padding-bottom: 0 } td { padding-top: .1em } thead { display: none } .platforms dl { grid-template-columns: 1fr } .platforms dl > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line) } }
+
+#recount { padding: 0; border: 0; background: none; font: inherit; color: var(--soft); text-decoration: underline; cursor: pointer }
+#count { position: fixed; z-index: 6; left: 16px; bottom: 16px; width: min(400px, 100% - 32px); padding: 16px 18px; background: #1a2f36; color: #edf5f4; border: 1px solid #37525a; border-radius: 12px; box-shadow: 0 10px 34px #0007; font-size: .9rem; line-height: 1.45 } #count[hidden] { display: none }
+#count div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px } #count button { padding: .6em 1em; border: 1px solid #7fe0d6; border-radius: 9px; background: none; color: #7fe0d6; font: inherit; font-weight: 640; cursor: pointer } #count button:hover { background: #7fe0d61f }

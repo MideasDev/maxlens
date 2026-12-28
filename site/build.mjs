@@ -4,6 +4,7 @@
 // Builds maxlens.app into dist/site: a page per language, and the web app under /app/.
 //   npm --prefix web run build && node site/build.mjs
 // The link for donations goes in config.json. Without it there is no button; `--draft` shows where it will be.
+// The Google Tag Manager id also goes there. It loads only after the visitor accepts (count.js), never under /app/.
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
@@ -12,7 +13,9 @@ import { build } from '../web/node_modules/vite/dist/node/index.js'
 import { LANGS, TEXT, INPUTS, OUTPUTS, POPULAR } from './content.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.dirname(here), out = path.join(root, 'dist/site'), app = path.join(root, 'dist/web')
-const DONATE = JSON.parse(fs.readFileSync(path.join(here, 'config.json'), 'utf8')).donate || (process.argv.includes('--draft') ? '#donate' : '')
+const CONFIG = JSON.parse(fs.readFileSync(path.join(here, 'config.json'), 'utf8')), GTM = CONFIG.gtm || ''
+const DONATE = CONFIG.donate || (process.argv.includes('--draft') ? '#donate' : '')
+if (GTM && !/^GTM-[A-Z0-9]+$/.test(GTM)) throw new Error('The Tag Manager id looks like GTM-ABC1234')
 if (DONATE && !/^(https:\/\/|#)/.test(DONATE)) throw new Error('The donation link must start with https://')
 const SITE = 'https://maxlens.app', CODE = 'https://github.com/MideasDev/maxlens', TOOLS = { en: 'https://toucankit.com/', es: 'https://toucankit.com/es/', pt: 'https://toucankit.com/pt/', fr: 'https://toucankit.com/fr/', de: 'https://toucankit.com/de/' }
 if (!fs.existsSync(path.join(app, 'index.html'))) { console.error('Build the web app first: npm --prefix web run build'); process.exit(1) }
@@ -47,7 +50,7 @@ const head = (l, t, extra = '') => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${GTM && ' https://www.googletagmanager.com'}; style-src 'self'; img-src 'self' blob:${GTM && ' https://*.google-analytics.com https://www.googletagmanager.com'}; font-src 'self'; connect-src 'self'${GTM && ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com'}; form-action 'none'; base-uri 'none'">
 <title>${esc(t.title)}</title>
 <meta name="theme-color" content="#122126">
 <link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon-square.png">
@@ -149,10 +152,11 @@ ${INPUTS.map(f => `  <tr><th scope="row">${f === 'glb' ? 'GLB, glTF' : name(f)}<
 <footer>
   <p class="links">${DONATE ? `<a href="${esc(DONATE)}">${t.donate.cta}</a>` : ''}<a href="${CODE}">${t.foot.code}</a><a href="${TOOLS[l]}">${t.foot.tools}</a></p>
   <nav class="langs" aria-label="${t.language}">${Object.entries(LANGS).map(([k, n]) => `<a href="${url(k)}" lang="${k}" hreflang="${k}"${k === l ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>
-  <p>${t.foot.by} <a href="https://www.elalmacendeideas.es/">elalmacendeideas.es</a></p>
+  <p class="links"><span>${t.foot.by} <a href="https://www.elalmacendeideas.es/">elalmacendeideas.es</a></span>${GTM && `<button id="recount" type="button" hidden>${t.count.again}</button>`}</p>
   <p class="fine">${t.foot.mark}</p>
 </footer>
-</body>
+${GTM && `<div id="count" role="region" aria-label="${t.count.again}" data-gtm="${GTM}" hidden><p>${t.count.p}</p><div><button type="button" value="no">${t.count.no}</button><button type="button" value="yes">${t.count.yes}</button></div></div>
+`}</body>
 </html>
 `
 }
