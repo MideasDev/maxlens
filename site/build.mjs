@@ -4,7 +4,7 @@
 // Builds maxlens.app into dist/site: a page per language, and the web app under /app/.
 //   npm --prefix web run build && node site/build.mjs
 // The link for donations goes in config.json. Without it there is no button; `--draft` shows where it will be.
-// The Google Tag Manager id also goes there. It loads only after the visitor accepts (count.js), never under /app/.
+// The Google Tag Manager id also goes there. count.js loads it with all cookies denied until the visitor accepts, and never under /app/.
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
@@ -144,7 +144,7 @@ ${INPUTS.map(f => `  <tr><th scope="row">${f === 'glb' ? 'GLB, glTF' : name(f)}<
 
 <section class="faq" id="faq">
   <h2>${t.faq.h2}</h2>
-  <div>${t.faq.items.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n')}</div>
+  <div>${/* the last question is the one about cookies */ t.faq.items.map(([q, a], i) => `<details${i === t.faq.items.length - 1 ? ' id="cookies"' : ''}><summary>${q}</summary><p>${a}</p></details>`).join('\n')}</div>
 </section>
 
 <section class="end"><h2>${t.end.h2}</h2><a class="btn" href="${go()}">${t.end.cta}</a></section>
@@ -155,7 +155,7 @@ ${INPUTS.map(f => `  <tr><th scope="row">${f === 'glb' ? 'GLB, glTF' : name(f)}<
   <p class="links"><span>${t.foot.by} <a href="https://www.elalmacendeideas.es/">elalmacendeideas.es</a></span>${GTM && `<button id="recount" type="button" hidden>${t.count.again}</button>`}</p>
   <p class="fine">${t.foot.mark}</p>
 </footer>
-${GTM && `<div id="count" role="region" aria-label="${t.count.again}" data-gtm="${GTM}" hidden><p>${t.count.p}</p><div><button type="button" value="no">${t.count.no}</button><button type="button" value="yes">${t.count.yes}</button></div></div>
+${GTM && `<div id="count" role="region" aria-label="${t.count.again}" data-gtm="${GTM}" hidden><p>${t.count.p} <a href="#cookies">${t.count.more}</a></p><div><button type="button" value="no">${t.count.no}</button><button type="button" value="yes">${t.count.yes}</button></div></div>
 `}</body>
 </html>
 `
