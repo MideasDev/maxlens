@@ -14,12 +14,15 @@ $('#files').setAttribute('aria-label', t.files)
 // Another page of the same site can host MaxLens in a frame: ?embed=1&lang=es&theme=dark, and later
 // postMessage({ theme: 'light' }). It is told only which formats were used, never anything about the files.
 const query = new URLSearchParams(location.search), embedded = query.has('embed') && parent !== window
+const simple = embedded && query.get('view') === 'convert'
 const setTheme = v => { if (v === 'dark' || v === 'light') document.documentElement.dataset.theme = v }
 const tell = data => { if (embedded) parent.postMessage({ source: 'maxlens', ...data }, location.origin) }
 setTheme(query.get('theme'))
 if (embedded) {
   document.documentElement.classList.add('embed')
   $('#full').hidden = false; $('#full').href = `./?lang=${lang}`
+  // Only the converter: the rest of the tools live on the site of MaxLens.
+  if (simple) { document.documentElement.classList.add('simple'); $('#full').href = `https://maxlens.app/app/?lang=${lang}`; $('#full').dataset.t = 'fullViewer' }
   addEventListener('message', e => { if (e.origin === location.origin && e.source === parent) setTheme(e.data?.theme) })
 }
 document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t[e.dataset.t] })
@@ -36,6 +39,8 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('m
 const METRES = { in: 0.0254, mm: 0.001, cm: 0.01, m: 1, ft: 0.3048 }
 const FORMATS = ['glb', 'fbx', 'obj', 'usdz', 'stl', '3mf', 'ply']
 const opt = { formats: store.get('formats', ['glb']), up: 0, textures: true, hidden: false }
+// ?to=stl starts with that format chosen, without changing what the user had saved.
+if (FORMATS.includes(query.get('to'))) opt.formats = [query.get('to')]
 const files = [] // { id, name, file, scene, info, error, manual, unit, have, lacks }
 const MODEL = /\.(max|3ds|fbx|obj|stl|ply|glb|gltf|3mf)$/i, SIDE = /\.(mtl|bin)$/i
 // These say which unit they use. For the rest, what the user last chose for that format is remembered.
@@ -153,7 +158,7 @@ function setOn(f, list, on) {
   if (style.mesh) viewer.style(style)
   viewer.draw(); render()
 }
-function select(i) { picked = i; viewer.select(i); renderCard(); document.querySelectorAll('.node').forEach(e => e.classList.toggle('on', +e.dataset.i === i)); if (i !== undefined) document.querySelector(`.node[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }) }
+function select(i) { if (simple) return; picked = i; viewer.select(i); renderCard(); document.querySelectorAll('.node').forEach(e => e.classList.toggle('on', +e.dataset.i === i)); if (i !== undefined) document.querySelector(`.node[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }) }
 
 // ------------------------------------------------------------- conversion
 function save(blob, name) { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000) }
@@ -224,7 +229,8 @@ function render() {
   }))
   let err = $('#error'); err?.remove()
   if (active?.error) $('#stage').append(el('div', { id: 'error' }, el('b', { textContent: active.name }), el('p', { textContent: active.error })))
-  if (active?.scene) { renderTools(); renderPanel() }
+  $('#brief').hidden = !simple || !active?.scene
+  if (active?.scene) { if (simple) renderBrief(); else { renderTools(); renderPanel() } }
   renderCard(); renderBar(); viewer.resize()
 }
 
@@ -240,20 +246,33 @@ function renderTools() {
 const row = (k, v) => el('div', { className: 'kv' }, el('span', { textContent: k }), v instanceof Node ? v : el('b', { textContent: v }))
 const box = (title, ...kids) => el('section', {}, el('h2', { textContent: title }), ...kids)
 
+/** Size, unit, up axis and everything that was not rebuilt. */
+function facts(f) {
+  const i = f.info, b = viewer.bounds(), s = b ? [b.max.x - b.min.x, b.max.z - b.min.z, b.max.y - b.min.y].map(v => v * METRES[f.unit]) : null
+  const [k, u] = !s || Math.max(...s) >= 1 ? [1, 'm'] : Math.max(...s) < 0.02 ? [1000, 'mm'] : [100, 'cm']
+  const unit = el('select', { onchange: e => { f.unit = e.target.value; if (!EXACT.includes(i.format)) { store.set(`unit.${i.format}`, f.unit); files.forEach(x => { if (x.info?.format === i.format) x.unit = f.unit }) } render() } }, ...Object.entries(t.units).map(([k, n]) => el('option', { value: k, textContent: n, selected: k === f.unit }))); unit.setAttribute('aria-label', t.unit)
+  const axis = i.guessUp ? el('select', { onchange: e => { ups[i.format] = +e.target.value; files.forEach(x => { if (x.info?.format === i.format) unload(x) }); open(f) } }, ...['Y', 'Z'].map((x, k) => el('option', { value: k + 1, textContent: x, selected: i.yUp === !k }))) : null; axis?.setAttribute('aria-label', t.fileUp)
+  const issues = new Map(); [{ name: '', issues: i.issues }, ...i.nodes].forEach(n => n.issues.forEach(x => { const s = (t.issues[x.code] || (w => w))(x.what); issues.has(s) || issues.set(s, { bad: ['object', 'proxy', 'xref', 'damaged', 'modifier', 'compressed'].includes(x.code), who: [] }); issues.get(s).who.push(n.name) }))
+  return { size: s ? s.map(x => num(x * k, { maximumSignificantDigits: 4 })).join(' × ') + ` ${u}` : '—', unit, axis, issues, missing: [...i.lacks, ...i.textures.filter((_, k) => !f.have.has(k))], total: i.textures.length + i.needs.length }
+}
+const addTextures = missing => missing.length ? el('button', { className: 'quiet wide', textContent: t.addTextures, onclick: () => { extras = true; $('#inputDir').click() } }) : null
+
+/** One line under the model, in place of the side panel. */
+function renderBrief() {
+  const x = facts(active), field = (k, v) => el('label', {}, el('span', { textContent: k }), v)
+  $('#brief').replaceChildren(field(t.size, el('b', { textContent: x.size })), field(t.unit, x.unit), ...(x.axis ? [field(t.fileUp, x.axis)] : []), ...[...x.issues.keys()].slice(0, 2).map(s => el('small', { textContent: s })), ...(x.missing.length ? [addTextures(x.missing)] : []), $('#full'))
+}
+
 function renderPanel() {
   const f = active, i = f.info
   $('.tabs').replaceChildren(...['scene', 'objects', 'materials'].map(k => { const b = el('button', { textContent: t[k], role: 'tab', onclick: () => { tab = k; renderPanel() } }); b.setAttribute('aria-selected', tab === k); return b }))
   const body = $('#body'), top = body.dataset.tab === tab ? body.scrollTop : 0; body.dataset.tab = tab
   if (tab === 'scene') {
-    const b = viewer.bounds(), s = b ? [b.max.x - b.min.x, b.max.z - b.min.z, b.max.y - b.min.y].map(v => v * METRES[f.unit]) : null
-    const [k, u] = !s || Math.max(...s) >= 1 ? [1, 'm'] : Math.max(...s) < 0.02 ? [1000, 'mm'] : [100, 'cm'], v = parseFloat(i.version)
-    const unit = el('select', { onchange: e => { f.unit = e.target.value; if (!EXACT.includes(i.format)) { store.set(`unit.${i.format}`, f.unit); files.forEach(x => { if (x.info?.format === i.format) x.unit = f.unit }) } renderPanel(); renderBar() } }, ...Object.entries(t.units).map(([k, n]) => el('option', { value: k, textContent: n, selected: k === f.unit }))); unit.setAttribute('aria-label', t.unit)
-    const axis = i.guessUp ? el('select', { onchange: e => { ups[i.format] = +e.target.value; files.forEach(x => { if (x.info?.format === i.format) unload(x) }); open(f) } }, ...['Y', 'Z'].map((x, k) => el('option', { value: k + 1, textContent: x, selected: i.yUp === !k }))) : null; axis?.setAttribute('aria-label', t.fileUp)
-    const obj = i.nodes.filter(n => n.mesh >= 0), missing = [...i.lacks, ...i.textures.filter((_, k) => !f.have.has(k))], total = i.textures.length + i.needs.length
-    const issues = new Map(); [{ name: '', issues: i.issues }, ...i.nodes].forEach(n => n.issues.forEach(x => { const s = (t.issues[x.code] || (w => w))(x.what); issues.has(s) || issues.set(s, { bad: ['object', 'proxy', 'xref', 'damaged', 'modifier', 'compressed'].includes(x.code), who: [] }); issues.get(s).who.push(n.name) }))
+    const { size, unit, axis, issues, missing, total } = facts(f), v = parseFloat(i.version)
+    const obj = i.nodes.filter(n => n.mesh >= 0)
     body.replaceChildren(
-      box(t.scene, ...(i.format === 'max' ? [row(t.saved, v ? `3ds Max ${v >= 9 ? Math.floor(v) + 1998 : Math.floor(v)}` : t.before)] : [row(t.format, i.format === 'fbx' ? `FBX ${i.version}` : i.format === 'gltf' ? 'glTF' : i.format.toUpperCase()), ...(i.by ? [row(t.saved, el('b', { className: 'cut', textContent: i.by, title: i.by }))] : [])]), row(t.size, s ? s.map(x => num(x * k, { maximumSignificantDigits: 4 })).join(' × ') + ` ${u}` : '—'), row(t.unit, unit), ...(axis ? [row(t.fileUp, axis)] : []), row(t.objects, num(obj.length)), row(t.triangles, num(obj.reduce((a, n) => a + i.meshes[n.mesh].tris, 0))), row(t.camlights, `${i.nodes.filter(n => n.camera).length} · ${i.nodes.filter(n => n.light).length}`)),
-      ...(total ? [box(t.textures, row(t.found, `${total - missing.length} / ${total}`), ...missing.slice(0, 10).map(m => el('p', { className: 'miss', textContent: m.split(/[\\/]/).pop(), title: m })), missing.length > 10 ? el('p', { className: 'miss', textContent: t.more(missing.length - 10) }) : null, missing.length ? el('button', { className: 'quiet wide', textContent: t.addTextures, onclick: () => { extras = true; $('#inputDir').click() } }) : null)] : []),
+      box(t.scene, ...(i.format === 'max' ? [row(t.saved, v ? `3ds Max ${v >= 9 ? Math.floor(v) + 1998 : Math.floor(v)}` : t.before)] : [row(t.format, i.format === 'fbx' ? `FBX ${i.version}` : i.format === 'gltf' ? 'glTF' : i.format.toUpperCase()), ...(i.by ? [row(t.saved, el('b', { className: 'cut', textContent: i.by, title: i.by }))] : [])]), row(t.size, size), row(t.unit, unit), ...(axis ? [row(t.fileUp, axis)] : []), row(t.objects, num(obj.length)), row(t.triangles, num(obj.reduce((a, n) => a + i.meshes[n.mesh].tris, 0))), row(t.camlights, `${i.nodes.filter(n => n.camera).length} · ${i.nodes.filter(n => n.light).length}`)),
+      ...(total ? [box(t.textures, row(t.found, `${total - missing.length} / ${total}`), ...missing.slice(0, 10).map(m => el('p', { className: 'miss', textContent: m.split(/[\\/]/).pop(), title: m })), missing.length > 10 ? el('p', { className: 'miss', textContent: t.more(missing.length - 10) }) : null, addTextures(missing))] : []),
       box(t.fidelity, ...(issues.size ? [...issues].sort((a, b) => b[1].bad - a[1].bad).map(([s, x]) => el('div', { className: x.bad ? 'issue bad' : 'issue' }, el('b', { textContent: s }), x.who[0] ? el('small', { textContent: x.who.slice(0, 4).join(', ') + (x.who.length > 4 ? `… (${x.who.length})` : '') }) : null)) : [el('p', { className: 'fine', textContent: t.perfect })])))
   } else if (tab === 'objects') {
     const q = body.querySelector('input')?.value ?? '', kids = new Map()

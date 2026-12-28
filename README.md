@@ -17,6 +17,7 @@ One engine written in Rust does the reading and exporting. The Mac app links it 
 | `core/` | Readers, geometry and material reconstruction, exporters |
 | `mac/` | Native app (SwiftUI, SceneKit) and the two Finder extensions |
 | `web/` | Browser version, installable and usable offline |
+| `site/` | The pages of [maxlens.app](https://maxlens.app), built with `node site/build.mjs` after the web version |
 
 ## Build
 

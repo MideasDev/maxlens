@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 22
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
-      - run: npm ci && npm run wasm && npm run build
+      - run: npm ci && npm run wasm && npm run build && node ../site/build.mjs
         working-directory: web
   mac:
     runs-on: macos-latest

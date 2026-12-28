@@ -4,7 +4,7 @@
 const es = {
   docTitle: 'MaxLens: ver y convertir archivos .max y otros formatos 3D', files: 'Archivos',
   title: 'Suelta aquí tu archivo 3D', lead: 'Abre escenas .max de 3ds Max y archivos 3DS, FBX, OBJ, STL, PLY, GLB o 3MF, y conviértelos a GLB, FBX, OBJ, USDZ, STL, PLY o 3MF. Sin instalar nada.',
-  open: 'Abrir archivos', folder: 'Abrir carpeta con texturas', privacy: 'El archivo se lee en tu navegador. No se sube a ningún servidor.', source: 'Código abierto, licencia GPL-3.0', fullWindow: 'Abrir en ventana completa', add: 'Añadir', install: 'Instalar app', newVersion: 'Hay una versión nueva.', reload: 'Actualizar',
+  open: 'Abrir archivos', folder: 'Abrir carpeta con texturas', privacy: 'El archivo se lee en tu navegador. No se sube a ningún servidor.', source: 'Código abierto, licencia GPL-3.0', fullWindow: 'Abrir en ventana completa', fullViewer: 'Abrir el visor completo', add: 'Añadir', install: 'Instalar app', newVersion: 'Hay una versión nueva.', reload: 'Actualizar',
   convertTo: 'Convertir a', options: 'Opciones', convert: 'Convertir', onlyThis: 'Solo este', convertAll: n => `Convertir ${n} archivos`, converting: 'Convirtiendo…', reading: 'Leyendo la escena…',
   scene: 'Escena', objects: 'Objetos', materials: 'Materiales', format: 'Formato', fileUp: 'Eje vertical del archivo', saved: 'Guardado con', before: 'Anterior a 2011', size: 'Medidas', unit: 'Unidad', triangles: 'Triángulos', polygons: 'polígonos', camlights: 'Cámaras y luces',
   textures: 'Texturas', found: 'Encontradas', addTextures: 'Añadir texturas o carpeta', fidelity: 'Fidelidad', perfect: 'Todo reconstruido', search: 'Buscar objeto', showAll: 'Mostrar todo', more: n => `y ${n} más`,
@@ -18,7 +18,7 @@ const es = {
 const en = {
   docTitle: 'MaxLens: view and convert .max files and other 3D formats', files: 'Files',
   title: 'Drop your 3D file here', lead: 'Open 3ds Max .max scenes and 3DS, FBX, OBJ, STL, PLY, GLB or 3MF files, and convert them to GLB, FBX, OBJ, USDZ, STL, PLY or 3MF. Nothing to install.',
-  open: 'Open files', folder: 'Open folder with textures', privacy: 'The file is read inside your browser. It is never uploaded.', source: 'Open source, GPL-3.0 licence', fullWindow: 'Open in a full window', add: 'Add', install: 'Install app', newVersion: 'A new version is ready.', reload: 'Update',
+  open: 'Open files', folder: 'Open folder with textures', privacy: 'The file is read inside your browser. It is never uploaded.', source: 'Open source, GPL-3.0 licence', fullWindow: 'Open in a full window', fullViewer: 'Open the full viewer', add: 'Add', install: 'Install app', newVersion: 'A new version is ready.', reload: 'Update',
   convertTo: 'Convert to', options: 'Options', convert: 'Convert', onlyThis: 'Only this', convertAll: n => `Convert ${n} files`, converting: 'Converting…', reading: 'Reading the scene…',
   scene: 'Scene', objects: 'Objects', materials: 'Materials', format: 'Format', fileUp: 'Up axis of the file', saved: 'Saved with', before: 'Before 2011', size: 'Size', unit: 'Unit', triangles: 'Triangles', polygons: 'polygons', camlights: 'Cameras and lights',
   textures: 'Textures', found: 'Found', addTextures: 'Add textures or folder', fidelity: 'Fidelity', perfect: 'Everything was rebuilt', search: 'Find object', showAll: 'Show everything', more: n => `and ${n} more`,
@@ -32,7 +32,7 @@ const en = {
 const pt = {
   docTitle: 'MaxLens: ver e converter arquivos .max e outros formatos 3D', files: 'Arquivos',
   title: 'Solte aqui o seu arquivo 3D', lead: 'Abra cenas .max do 3ds Max e arquivos 3DS, FBX, OBJ, STL, PLY, GLB ou 3MF e converta para GLB, FBX, OBJ, USDZ, STL, PLY ou 3MF. Sem instalar nada.',
-  open: 'Abrir arquivos', folder: 'Abrir pasta com texturas', privacy: 'O arquivo é lido no seu navegador. Nada é enviado para servidores.', source: 'Código aberto, licença GPL-3.0', fullWindow: 'Abrir em janela inteira', add: 'Adicionar', install: 'Instalar app', newVersion: 'Há uma versão nova.', reload: 'Atualizar',
+  open: 'Abrir arquivos', folder: 'Abrir pasta com texturas', privacy: 'O arquivo é lido no seu navegador. Nada é enviado para servidores.', source: 'Código aberto, licença GPL-3.0', fullWindow: 'Abrir em janela inteira', fullViewer: 'Abrir o visualizador completo', add: 'Adicionar', install: 'Instalar app', newVersion: 'Há uma versão nova.', reload: 'Atualizar',
   convertTo: 'Converter para', options: 'Opções', convert: 'Converter', onlyThis: 'Só este', convertAll: n => `Converter ${n} arquivos`, converting: 'Convertendo…', reading: 'Lendo a cena…',
   scene: 'Cena', objects: 'Objetos', materials: 'Materiais', format: 'Formato', fileUp: 'Eixo vertical do arquivo', saved: 'Salvo com', before: 'Anterior a 2011', size: 'Medidas', unit: 'Unidade', triangles: 'Triângulos', polygons: 'polígonos', camlights: 'Câmeras e luzes',
   textures: 'Texturas', found: 'Encontradas', addTextures: 'Adicionar texturas ou pasta', fidelity: 'Fidelidade', perfect: 'Tudo reconstruído', search: 'Buscar objeto', showAll: 'Mostrar tudo', more: n => `e mais ${n}`,
@@ -46,7 +46,7 @@ const pt = {
 const fr = {
   docTitle: 'MaxLens : voir et convertir les fichiers .max et d’autres formats 3D', files: 'Fichiers',
   title: 'Déposez ici votre fichier 3D', lead: 'Ouvrez des scènes .max de 3ds Max et des fichiers 3DS, FBX, OBJ, STL, PLY, GLB ou 3MF, puis convertissez-les en GLB, FBX, OBJ, USDZ, STL, PLY ou 3MF. Rien à installer.',
-  open: 'Ouvrir des fichiers', folder: 'Ouvrir un dossier avec textures', privacy: 'Le fichier est lu dans votre navigateur. Il n’est envoyé à aucun serveur.', source: 'Code source ouvert, licence GPL-3.0', fullWindow: 'Ouvrir en pleine fenêtre', add: 'Ajouter', install: 'Installer l’app', newVersion: 'Une nouvelle version est disponible.', reload: 'Mettre à jour',
+  open: 'Ouvrir des fichiers', folder: 'Ouvrir un dossier avec textures', privacy: 'Le fichier est lu dans votre navigateur. Il n’est envoyé à aucun serveur.', source: 'Code source ouvert, licence GPL-3.0', fullWindow: 'Ouvrir en pleine fenêtre', fullViewer: 'Ouvrir la visionneuse complète', add: 'Ajouter', install: 'Installer l’app', newVersion: 'Une nouvelle version est disponible.', reload: 'Mettre à jour',
   convertTo: 'Convertir en', options: 'Options', convert: 'Convertir', onlyThis: 'Celui-ci seulement', convertAll: n => `Convertir ${n} fichiers`, converting: 'Conversion…', reading: 'Lecture de la scène…',
   scene: 'Scène', objects: 'Objets', materials: 'Matériaux', format: 'Format', fileUp: 'Axe vertical du fichier', saved: 'Enregistré avec', before: 'Avant 2011', size: 'Dimensions', unit: 'Unité', triangles: 'Triangles', polygons: 'polygones', camlights: 'Caméras et lumières',
   textures: 'Textures', found: 'Trouvées', addTextures: 'Ajouter des textures ou un dossier', fidelity: 'Fidélité', perfect: 'Tout a été reconstruit', search: 'Chercher un objet', showAll: 'Tout afficher', more: n => `et ${n} de plus`,
@@ -60,7 +60,7 @@ const fr = {
 const de = {
   docTitle: 'MaxLens: .max-Dateien und andere 3D-Formate ansehen und umwandeln', files: 'Dateien',
   title: '3D-Datei hier ablegen', lead: 'Öffne .max-Szenen aus 3ds Max sowie 3DS-, FBX-, OBJ-, STL-, PLY-, GLB- oder 3MF-Dateien und wandle sie in GLB, FBX, OBJ, USDZ, STL, PLY oder 3MF um. Ohne Installation.',
-  open: 'Dateien öffnen', folder: 'Ordner mit Texturen öffnen', privacy: 'Die Datei wird in Ihrem Browser gelesen und nirgendwohin hochgeladen.', source: 'Open Source, Lizenz GPL-3.0', fullWindow: 'In eigenem Fenster öffnen', add: 'Hinzufügen', install: 'App installieren', newVersion: 'Eine neue Version ist verfügbar.', reload: 'Aktualisieren',
+  open: 'Dateien öffnen', folder: 'Ordner mit Texturen öffnen', privacy: 'Die Datei wird in Ihrem Browser gelesen und nirgendwohin hochgeladen.', source: 'Open Source, Lizenz GPL-3.0', fullWindow: 'In eigenem Fenster öffnen', fullViewer: 'Den vollen Betrachter öffnen', add: 'Hinzufügen', install: 'App installieren', newVersion: 'Eine neue Version ist verfügbar.', reload: 'Aktualisieren',
   convertTo: 'Umwandeln in', options: 'Optionen', convert: 'Umwandeln', onlyThis: 'Nur diese', convertAll: n => `${n} Dateien umwandeln`, converting: 'Wird umgewandelt…', reading: 'Szene wird gelesen…',
   scene: 'Szene', objects: 'Objekte', materials: 'Materialien', format: 'Format', fileUp: 'Hochachse der Datei', saved: 'Gespeichert mit', before: 'Vor 2011', size: 'Maße', unit: 'Einheit', triangles: 'Dreiecke', polygons: 'Polygone', camlights: 'Kameras und Lichter',
   textures: 'Texturen', found: 'Gefunden', addTextures: 'Texturen oder Ordner hinzufügen', fidelity: 'Genauigkeit', perfect: 'Alles wurde rekonstruiert', search: 'Objekt suchen', showAll: 'Alles anzeigen', more: n => `und ${n} weitere`,

@@ -9,6 +9,7 @@ Visor y conversor de escenas `.max` de 3ds Max, sin 3ds Max, y de archivos 3DS, 
 | `core/` | Motor: lee todos los formatos, reconstruye geometría y materiales, exporta GLB, FBX, OBJ, USDZ, STL, PLY y 3MF |
 | `mac/` | App nativa (SwiftUI y SceneKit), vista previa y miniaturas del Finder |
 | `web/` | Versión web: el motor en WebAssembly, dentro del navegador |
+| `site/` | Las páginas de [maxlens.app](https://maxlens.app): `node site/build.mjs` después de compilar la web |
 | `dist/` | Resultados listos para usar: `MaxLens.app` y `web/` |
 
 ## Compilar

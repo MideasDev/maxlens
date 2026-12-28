@@ -71,6 +71,11 @@ header { grid-area: head; display: flex; align-items: center; gap: 14px; padding
   .brand b, .lbl { display: none } #panel { border-left: 0; border-top: 1px solid var(--line) } #bar { flex-wrap: wrap; gap: 8px; padding: 10px 12px } #go { flex: 1 } #formats button { padding: 6px 10px } #tools { bottom: 10px }
 }
 
+/* Only the converter: the model, one line of facts and the formats. */
+#brief { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 9px 16px; background: color-mix(in srgb, var(--surface) 90%, transparent); border-top: 1px solid var(--line) } #brief label { display: flex; gap: 8px; align-items: center } #brief span { color: var(--soft) } #brief b { font-weight: 500; font-variant-numeric: tabular-nums } #brief select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; background: var(--raise); max-width: 170px } #brief small { color: var(--amber) } #brief .wide { width: auto; margin: 0; padding: 4px 10px }
+.simple header #full { display: none } #brief #full { margin-left: auto; color: var(--soft) }
+.simple #panel, .simple #tools, .simple #card { display: none !important } .simple body.open { grid-template: "head" 52px "stage" minmax(0, 1fr) "bar" auto / minmax(0, 1fr) }
+
 /* Inside another page: no brand or install button, tighter top bar. */
 .embed .brand, .embed #install { display: none } .embed.empty header { display: none } .embed.empty body { grid-template-rows: 0 minmax(0, 1fr) auto }
 #full { color: var(--soft); white-space: nowrap; font-size: 13px }
