@@ -231,8 +231,8 @@ function render() {
   }))
   let err = $('#error'); err?.remove()
   if (active?.error) $('#stage').append(el('div', { id: 'error' }, el('b', { textContent: active.name }), el('p', { textContent: active.error })))
-  $('#brief').hidden = !simple || !active?.scene
-  if (active?.scene) { if (simple) renderBrief(); else { renderTools(); renderPanel() } }
+  if (!active?.scene) $('#brief').hidden = true
+  if (active?.scene) { if (simple) { $('#brief').hidden = false; renderBrief(); $('#stage').style.setProperty('--brief', `${$('#brief').offsetHeight}px`) } else { renderTools(); renderPanel() } }
   renderCard(); renderBar(); viewer.resize()
 }
 
@@ -262,6 +262,9 @@ function facts(f) {
   return { doubt, size: s ? s.map(x => num(x * k, { maximumSignificantDigits: 4 })).join(' × ') + ` ${u}` : '—', unit, axis, issues, missing: [...i.lacks, ...i.textures.filter((_, k) => !f.have.has(k))], total: i.textures.length + i.needs.length }
 }
 const addTextures = missing => missing.length ? el('button', { className: 'quiet wide', textContent: t.addTextures, onclick: () => { extras = true; $('#inputDir').click() } }) : null
+
+// The model takes the room that this line leaves, whatever it wraps to.
+if (simple) new ResizeObserver(() => $('#stage').style.setProperty('--brief', `${$('#brief').offsetHeight}px`)).observe($('#brief'))
 
 /** One line under the model, in place of the side panel. */
 function renderBrief() {

@@ -25,7 +25,7 @@ export class Viewer {
     let down
     canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY] })
     canvas.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4) onPick(this.pick(e)) })
-    new ResizeObserver(() => this.resize()).observe(canvas.parentElement)
+    new ResizeObserver(() => this.resize()).observe(canvas)
   }
   studio() {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256
@@ -38,7 +38,7 @@ export class Viewer {
     return e
   }
   resize() {
-    const p = this.canvas.parentElement, w = p.clientWidth, h = p.clientHeight
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight
     if (!w || !h) return
     this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(w, h, false)
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.draw()
