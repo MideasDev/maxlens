@@ -3,13 +3,17 @@
 
 // Builds maxlens.app into dist/site: a page per language, and the web app under /app/.
 //   npm --prefix web run build && node site/build.mjs
+// The link for donations goes in config.json. Without it there is no button; `--draft` shows where it will be.
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { LANGS, TEXT, INPUTS, OUTPUTS } from './content.mjs'
+import { build } from '../web/node_modules/vite/dist/node/index.js'
+import { LANGS, TEXT, INPUTS, OUTPUTS, POPULAR } from './content.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.dirname(here), out = path.join(root, 'dist/site'), app = path.join(root, 'dist/web')
+const DONATE = JSON.parse(fs.readFileSync(path.join(here, 'config.json'), 'utf8')).donate || (process.argv.includes('--draft') ? '#donate' : '')
+if (DONATE && !/^(https:\/\/|#)/.test(DONATE)) throw new Error('The donation link must start with https://')
 const SITE = 'https://maxlens.app', CODE = 'https://github.com/MideasDev/maxlens', TOOLS = { en: 'https://toucankit.com/', es: 'https://toucankit.com/es/', pt: 'https://toucankit.com/pt/', fr: 'https://toucankit.com/fr/', de: 'https://toucankit.com/de/' }
 if (!fs.existsSync(path.join(app, 'index.html'))) { console.error('Build the web app first: npm --prefix web run build'); process.exit(1) }
 
@@ -20,15 +24,17 @@ for (const l of Object.keys(LANGS)) if (JSON.stringify(shape(TEXT[l])) !== JSON.
 fs.rmSync(out, { recursive: true, force: true })
 fs.mkdirSync(path.join(out, 'assets'), { recursive: true })
 fs.cpSync(app, path.join(out, 'app'), { recursive: true })
+fs.copyFileSync(path.join(here, 'assets/house.glb'), path.join(out, 'house.glb'))
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE.txt'))
 
 /** Copies a file under a name that changes with its contents, so that it can be cached forever. */
 const put = (name, data) => { const p = path.parse(name), n = `/assets/${p.name}.${createHash('sha256').update(data).digest('hex').slice(0, 8)}${p.ext}`; fs.writeFileSync(path.join(out, n), data); return n }
 const A = {}
-for (const f of fs.readdirSync(path.join(here, 'assets')).filter(f => /\.(webp|woff2|jpg)$/.test(f))) A[f] = put(f, fs.readFileSync(path.join(here, 'assets', f)))
+for (const f of fs.readdirSync(path.join(here, 'assets')).filter(f => /\.(webp|woff2|jpg|bin)$/.test(f))) A[f] = put(f, fs.readFileSync(path.join(here, 'assets', f)))
 fs.copyFileSync(path.join(here, 'assets/archivo-LICENSE.txt'), path.join(out, 'assets/archivo-LICENSE.txt'))
 const css = put('site.css', fs.readFileSync(path.join(here, 'site.css'), 'utf8').replace(/url\(([\w.-]+)\)/g, (_, f) => `url(${A[f]})`))
-const js = put('site.js', fs.readFileSync(path.join(here, 'site.js')))
+const done = await build({ configFile: false, logLevel: 'warn', root: here, publicDir: false, resolve: { alias: { three: path.join(root, 'web/node_modules/three') } }, build: { outDir: out, emptyOutDir: false, target: 'es2022', assetsInlineLimit: 0, modulePreload: false, chunkSizeWarningLimit: 900, rollupOptions: { input: path.join(here, 'site.js'), output: { entryFileNames: 'assets/[name].[hash].js', chunkFileNames: 'assets/[name].[hash].js' } } } })
+const js = `/${done.output.find(f => f.isEntry).fileName}`
 for (const f of ['icon.png', 'icon-192.png', 'icon-square.png']) fs.copyFileSync(path.join(root, 'web/public', f), path.join(out, f))
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -41,7 +47,7 @@ const head = (l, t, extra = '') => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <title>${esc(t.title)}</title>
 <meta name="theme-color" content="#122126">
 <link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon-square.png">
@@ -53,7 +59,7 @@ ${extra}</head>
 function page(l) {
   const t = TEXT[l], go = to => `/app/?lang=${l}${to ? `&amp;to=${to}` : ''}`
   const data = { '@context': 'https://schema.org', '@graph': [
-    { '@type': 'WebApplication', name: 'MaxLens', url: SITE + url(l), description: t.desc, inLanguage: l, applicationCategory: 'DesignApplication', operatingSystem: 'Windows, macOS, Linux', browserRequirements: 'WebAssembly, WebGL', isAccessibleForFree: true, license: 'https://www.gnu.org/licenses/gpl-3.0.html', image: SITE + A['share.jpg'], offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' } },
+    { '@type': 'WebApplication', name: 'MaxLens', url: SITE + url(l), description: t.desc, inLanguage: l, applicationCategory: 'DesignApplication', operatingSystem: 'Windows, macOS, Linux', browserRequirements: 'WebAssembly, WebGL', isAccessibleForFree: true, featureList: POPULAR.map(k => t.pick.go(...k.toUpperCase().split('-'))), license: 'https://www.gnu.org/licenses/gpl-3.0.html', image: SITE + A['share.jpg'], offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' } },
     { '@type': 'FAQPage', inLanguage: l, mainEntity: t.faq.items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ] }
   const chips = (group, list, on) => list.map(f => `<label><input type="radio" name="${group}" value="${f}"${f === on ? ' checked' : ''}><span>${name(f)}</span></label>`).join('')
@@ -62,40 +68,45 @@ function page(l) {
 ${Object.keys(LANGS).map(k => `<link rel="alternate" hreflang="${k}" href="${SITE}${url(k)}">`).join('\n')}
 <link rel="alternate" hreflang="x-default" href="${SITE}/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="MaxLens"><meta property="og:title" content="${esc(t.title)}"><meta property="og:description" content="${esc(t.desc)}"><meta property="og:url" content="${SITE}${url(l)}"><meta property="og:image" content="${SITE}${A['share.jpg']}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<link rel="preload" as="image" imagesrcset="${A['car-850.webp']} 850w, ${A['car-1700.webp']} 1700w" imagesizes="(max-width: 900px) 100vw, 62vw">
 <script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
 <script type="module" src="${js}"></script>
 `) + `<body>
 <a class="skip" href="#main">${t.skip}</a>
 <header class="top">
   <a class="brand" href="${url(l)}">${icon}<b>MaxLens</b></a>
-  <nav><a href="#convert">${t.nav.convert}</a><a href="#formats">${t.nav.formats}</a><a href="#mac">${t.nav.mac}</a><a href="#faq">${t.nav.faq}</a></nav>
+  <nav><a href="#convert">${t.nav.convert}</a><a href="#formats">${t.nav.formats}</a><a href="#platforms">${t.nav.mac}</a><a href="#faq">${t.nav.faq}</a></nav>
   <a class="btn small" href="${go()}">${t.nav.app}</a>
 </header>
 <main id="main">
-<section class="hero">
-  <div class="say">
-    <h1>${t.hero.h1}</h1>
-    <p class="lead">${t.hero.lead}</p>
-    <p class="acts"><a class="btn" href="${go()}">${t.hero.cta}</a><a class="more" href="#formats">${t.hero.more}</a></p>
-    <p class="note">${t.hero.note}</p>
-  </div>
-  <figure class="lens" role="img" aria-label="${esc(t.hero.alt)}">
-    <img class="car" src="${A['car-850.webp']}" srcset="${A['car-850.webp']} 850w, ${A['car-1700.webp']} 1700w" sizes="(max-width: 900px) 100vw, 62vw" width="1700" height="1177" alt="" fetchpriority="high">
-    <img class="mesh" data-src="${A['car-mesh-700.webp']}" data-srcset="${A['car-mesh-700.webp']} 700w, ${A['car-mesh-1200.webp']} 1200w" sizes="(max-width: 900px) 100vw, 62vw" width="1200" height="831" alt="">
-    <span class="ring"></span>
-    <figcaption>${t.hero.hint}</figcaption>
-  </figure>
-</section>
-
-<section class="pick" id="convert" data-lang="${l}">
-  <h2>${t.pick.h2}</h2>
-  <div class="sets">
-    <fieldset><legend>${t.pick.have}</legend><div class="chips">${chips('have', INPUTS, 'max')}</div></fieldset>
-    <fieldset><legend>${t.pick.need}</legend><div class="chips">${chips('need', OUTPUTS, 'fbx')}</div></fieldset>
-  </div>
-  <p class="answer"><a class="btn" id="go" href="${go('fbx')}">${t.pick.go('.max', 'FBX')}</a><span id="use">${t.uses.fbx}</span></p>
+<div class="stage" data-poster>
+  <div class="view"><picture><source srcset="${A['house-tall.webp']}" media="(max-width: 900px)"><img class="poster" src="${A['house-wide.webp']}" width="2000" height="1125" alt="" fetchpriority="high"></picture><canvas id="house" role="img" aria-label="${esc(t.hero.alt)}"></canvas><span class="ring" aria-hidden="true"></span></div>
+  <section class="chapter hero on">
+    <div class="say">
+      <h1>${t.hero.h1}</h1>
+      <p class="lead">${t.hero.lead}</p>
+      <p class="acts"><a class="btn" href="${go()}">${t.hero.cta}</a><a class="more" href="${go()}&amp;sample=house">${t.hero.more}</a></p>
+      <p class="note">${t.hero.note}</p>
+    </div>
+    <p class="hint">${t.hero.hint}</p>
+  </section>
+  <section class="chapter"><div class="say"><h2>${t.inside.h2}</h2><p class="lead">${t.inside.p}</p></div></section>
+  <section class="chapter"><div class="say"><h2>${t.parts.h2}</h2><p class="lead">${t.parts.p}</p></div></section>
+  <section class="chapter pick" id="convert" data-lang="${l}">
+    <div class="say">
+      <h2>${t.pick.h2}</h2>
+      <fieldset><legend>${t.pick.have}</legend><div class="chips">${chips('have', INPUTS, 'max')}</div></fieldset>
+      <fieldset><legend>${t.pick.need}</legend><div class="chips">${chips('need', OUTPUTS, 'fbx')}</div></fieldset>
+      <p class="answer"><a class="btn" id="go" href="${go('fbx')}">${t.pick.go('.max', 'FBX')}</a><span id="use">${t.uses.fbx}</span></p>
+      <p class="note live-only">${t.pick.show}</p>
+    </div>
+  </section>
   <template id="words">${esc(JSON.stringify({ go: t.pick.go('{a}', '{b}'), uses: t.uses }))}</template>
+  <template id="files">${esc(JSON.stringify({ house: A['house.bin'], light: A['house-light.webp'], small: A['house-light-small.webp'] }))}</template>
+</div>
+
+<section class="popular">
+  <h2>${t.popular.h2}</h2>
+  <ul>${POPULAR.map(k => { const [a, b] = k.split('-'); return `<li><h3><a href="${go(b)}">${t.pick.go(a.toUpperCase(), b.toUpperCase())}</a></h3><p>${t.popular.why[k]}</p></li>` }).join('')}</ul>
 </section>
 
 <section class="honest">
@@ -104,8 +115,8 @@ ${Object.keys(LANGS).map(k => `<link rel="alternate" hreflang="${k}" href="${SIT
 </section>
 
 <section class="look">
-  <picture><source srcset="${A[`app-${l}-dark.webp`]}" media="(prefers-color-scheme: dark)"><img src="${A[`app-${l}-light.webp`]}" width="1500" height="873" alt="${esc(t.app.alt)}" loading="lazy"></picture>
-  <div><h2>${t.look.h2}</h2><dl>${t.look.items.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
+  <picture><source srcset="${A[`app-${l}-dark.webp`]}" media="(prefers-color-scheme: dark)"><img src="${A[`app-${l}-light.webp`]}" width="1500" height="873" alt="${esc(t.folders.alt)}" loading="lazy"></picture>
+  <div><h2>${t.folders.h2}</h2><p>${t.folders.p}</p></div>
 </section>
 
 <section class="formats" id="formats">
@@ -116,8 +127,14 @@ ${INPUTS.map(f => `  <tr><th scope="row">${f === 'glb' ? 'GLB, glTF' : name(f)}<
   <p>${t.formats.out}</p>
 </section>
 
+<section class="platforms" id="platforms">
+  <div class="intro"><h2>${t.platforms.h2}</h2><p>${t.platforms.p}</p></div>
+  <dl>${t.platforms.items.map(([a, b], i) => `<div data-os="${['windows', 'mac', 'linux', 'phone'][i]}"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
+  <p class="native">${t.platforms.mac} <a href="${CODE}">${t.platforms.link}</a></p>
+</section>
+
 <section class="two">
-  <div id="mac"><h2>${t.mac.h2}</h2><p>${t.mac.p}</p><p class="note">${t.mac.note}</p><p><a class="more" href="${CODE}">${t.mac.link}</a></p></div>
+  <div id="donate" class="donate"><h2>${t.donate.h2}</h2><p>${t.donate.p}</p>${DONATE ? `<p><a class="btn" href="${esc(DONATE)}"${DONATE[0] === '#' ? '' : ' rel="noopener"'}>${t.donate.cta}</a></p>` : ''}<p class="note">${t.donate.help} <a href="${CODE}/issues/new">${t.donate.report}</a></p></div>
   <div><h2>${t.free.h2}</h2><p>${t.free.p}</p><p><a class="more" href="${CODE}">${t.free.link}</a></p></div>
 </section>
 
@@ -129,9 +146,9 @@ ${INPUTS.map(f => `  <tr><th scope="row">${f === 'glb' ? 'GLB, glTF' : name(f)}<
 <section class="end"><h2>${t.end.h2}</h2><a class="btn" href="${go()}">${t.end.cta}</a></section>
 </main>
 <footer>
-  <p class="links"><a href="${CODE}">${t.foot.code}</a><a href="${TOOLS[l]}">${t.foot.tools}</a></p>
+  <p class="links">${DONATE ? `<a href="${esc(DONATE)}">${t.donate.cta}</a>` : ''}<a href="${CODE}">${t.foot.code}</a><a href="${TOOLS[l]}">${t.foot.tools}</a></p>
   <nav class="langs" aria-label="${t.language}">${Object.entries(LANGS).map(([k, n]) => `<a href="${url(k)}" lang="${k}" hreflang="${k}"${k === l ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>
-  <p class="fine">${t.foot.mark} ${t.foot.car}</p>
+  <p class="fine">${t.foot.mark}</p>
 </footer>
 </body>
 </html>

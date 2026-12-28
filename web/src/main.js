@@ -324,5 +324,7 @@ addEventListener('keydown', e => {
   if (e.key === 'f') viewer.frame(); else if (e.key === 'Escape') select(); else if (e.key === 'h' && picked !== undefined) { setOn(active, family(active, picked), false); select() }
 })
 render()
+// The house of maxlens.app, for whoever has no file at hand.
+if (query.get('sample') === 'house') fetch('../house.glb').then(r => r.ok ? r.blob() : Promise.reject()).then(b => accept([new File([b], 'House.glb')])).catch(() => say(t.errors.unknown))
 setupApp({ accept, embedded, installButton: $('#install'), updateBox: $('#update') })
 if (import.meta.env.DEV) window.maxlens = { accept, convert, files, viewer, style, opt, zip }
