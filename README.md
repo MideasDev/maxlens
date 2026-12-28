@@ -1,14 +1,34 @@
 # MaxLens
 
-View and convert 3ds Max `.max` scenes without 3ds Max, along with 3DS, FBX, OBJ, STL, PLY, GLB and 3MF files. On the Mac and in the browser. [Español](README.es.md)
+View 3D files, look inside them and convert them, in the browser or on the Mac. It opens 3ds Max `.max` scenes without 3ds Max, along with 3DS, FBX, OBJ, GLB, 3MF, STL and PLY. [Español](README.es.md)
 
-![A toy car opened in MaxLens, with the scene panel and the export formats](docs/screenshot.png)
+### [Open it at maxlens.app](https://maxlens.app)
 
-- **Convert** to GLB, FBX, OBJ, USDZ, STL, PLY and 3MF, one file or whole folders at a time.
+[![A house in 3D with a round lens over it that shows its wireframe](site/assets/share.jpg)](https://maxlens.app)
+
+Nothing to install and no account. If you have no file at hand, [try it with this house](https://maxlens.app/app/?sample=house).
+
+- **Convert** to GLB, FBX, OBJ, USDZ, STL, 3MF and PLY, one file or whole folders at a time.
 - **Look inside** with materials and textures, wireframe, a height cut for interiors, and an object tree.
 - **Private:** files are read on your own device and never uploaded.
 - **Honest:** a Fidelity panel lists whatever was approximated or could not be rebuilt in each scene.
-- **In Finder,** `.max`, `.3ds` and `.3mf` files get thumbnails and a 3D preview with the space bar.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/assets/app-en-dark.webp">
+  <img src="site/assets/app-en-light.webp" alt="The house opened in MaxLens, with its list of objects and the export formats">
+</picture>
+
+## Where it runs
+
+| System | How |
+|---|---|
+| Windows, Linux, ChromeOS | In the browser. Chrome and Edge can install it as an app, with its own window |
+| macOS | In the browser, as an installed app, or as the native app of this repository, with Finder thumbnails and space bar previews for `.max`, `.3ds` and `.3mf` |
+| Android, iPhone, iPad | In the browser, or from the home screen |
+
+After the first visit the web version also works offline. There is no signed download of the Mac app yet: for now you [build it](#build).
+
+## What is in here
 
 One engine written in Rust does the reading and exporting. The Mac app links it natively and the web app runs it as WebAssembly.
 
@@ -17,7 +37,7 @@ One engine written in Rust does the reading and exporting. The Mac app links it 
 | `core/` | Readers, geometry and material reconstruction, exporters |
 | `mac/` | Native app (SwiftUI, SceneKit) and the two Finder extensions |
 | `web/` | Browser version, installable and usable offline |
-| `site/` | The pages of [maxlens.app](https://maxlens.app), built with `node site/build.mjs` after the web version |
+| `site/` | The pages of [maxlens.app](https://maxlens.app), with their live 3D house |
 
 ## Build
 
@@ -41,9 +61,24 @@ It is signed ad hoc. Set `SIGN="Developer ID Application: …"` to use your own 
 npm --prefix web run wasm && npm --prefix web run build
 ```
 
-It speaks English, Spanish, Portuguese, French and German. To show it inside another page of the same site, frame it with `?embed=1&lang=es&theme=dark`.
+It speaks English, Spanish, Portuguese, French and German. The address can change how it starts:
+
+| Parameter | Effect |
+|---|---|
+| `lang=es` | Language: `en`, `es`, `pt`, `fr` or `de` |
+| `to=stl` | Starts with that output format chosen |
+| `embed=1` | For a frame inside another page of the same site. Add `theme=dark` or `theme=light` |
+| `view=convert` | With `embed=1`, only the converter: the model, its size and the formats |
 
 Serve it over HTTPS and avoid long caching of `sw.js` and `index.html`.
+
+**Website**, in `dist/site`, with the web app under `/app/`. Build the web app first:
+
+```bash
+node site/build.mjs
+```
+
+The house is made and lit by a script, `site/tools/house.py`, that runs in Blender.
 
 **Command line:**
 
@@ -91,6 +126,7 @@ Compared with 34 public scenes and their official glTF exports, 405 of 440 objec
 - 3MF files that are encrypted, or that hold only slices or volumetric functions, have no surfaces to show. Negative volumes are not subtracted.
 - USDZ files do not keep vertex colours.
 - macOS handles FBX and GLB previews with its own extension, so Finder may not show them.
+- OBJ and PLY do not say which unit they use. MaxLens writes them in metres, and STL and 3MF in millimetres. When a file opens at the wrong size, change its unit before converting.
 - `.max` files do not reliably say which unit they use. MaxLens assumes inches, the 3ds Max default, and lets you change it.
 - `.max` files do not contain their textures. Keep them next to the scene or point MaxLens to their folder.
 

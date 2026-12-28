@@ -1,16 +1,43 @@
 # MaxLens
 
-[English](README.md)
+Mira archivos 3D, míralos por dentro y conviértelos, en el navegador o en el Mac. Abre escenas `.max` de 3ds Max sin tener 3ds Max, y también 3DS, FBX, OBJ, GLB, 3MF, STL y PLY. [English](README.md)
 
-Visor y conversor de escenas `.max` de 3ds Max, sin 3ds Max, y de archivos 3DS, FBX, OBJ, STL, PLY, GLB y 3MF. Un solo motor en Rust, usado por la app de Mac y por la web.
+### [Ábrelo en maxlens.app](https://maxlens.app/es/)
+
+[![Una casa en 3D con una lente redonda que deja ver su malla](site/assets/share.jpg)](https://maxlens.app/es/)
+
+No hay que instalar nada ni crear una cuenta. Si no tienes un archivo a mano, [prueba con esta casa](https://maxlens.app/app/?lang=es&sample=house).
+
+- **Convierte** a GLB, FBX, OBJ, USDZ, STL, 3MF y PLY, archivo a archivo o carpetas enteras.
+- **Mira por dentro** con materiales y texturas, en alambre, con un corte por altura para los interiores y con la lista de objetos.
+- **Privado:** los archivos se leen en tu dispositivo y no se suben.
+- **Honesto:** el panel «Fidelidad» enumera lo que se ha aproximado o no se ha podido reconstruir en cada escena.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/assets/app-es-dark.webp">
+  <img src="site/assets/app-es-light.webp" alt="La casa abierta en MaxLens, con su lista de objetos y los formatos de salida">
+</picture>
+
+## Dónde funciona
+
+| Sistema | Cómo |
+|---|---|
+| Windows, Linux, ChromeOS | En el navegador. Chrome y Edge pueden instalarlo como app, con su propia ventana |
+| macOS | En el navegador, como app instalada o con la app nativa de este repositorio, que añade miniaturas y vista previa en el Finder para `.max`, `.3ds` y `.3mf` |
+| Android, iPhone, iPad | En el navegador o desde la pantalla de inicio |
+
+Tras la primera visita, la versión web funciona también sin conexión. Todavía no hay una descarga firmada de la app de Mac: de momento hay que [compilarla](#compilar).
+
+## Qué hay aquí
+
+Un solo motor en Rust lee y escribe los archivos. La app de Mac lo usa directamente, y la web lo ejecuta como WebAssembly.
 
 | Carpeta | Qué es |
 |---|---|
 | `core/` | Motor: lee todos los formatos, reconstruye geometría y materiales, exporta GLB, FBX, OBJ, USDZ, STL, PLY y 3MF |
 | `mac/` | App nativa (SwiftUI y SceneKit), vista previa y miniaturas del Finder |
 | `web/` | Versión web: el motor en WebAssembly, dentro del navegador |
-| `site/` | Las páginas de [maxlens.app](https://maxlens.app): `node site/build.mjs` después de compilar la web |
-| `dist/` | Resultados listos para usar: `MaxLens.app` y `web/` |
+| `site/` | Las páginas de [maxlens.app](https://maxlens.app), con su casa 3D en vivo |
 
 ## Compilar
 
@@ -32,7 +59,22 @@ Web estática en `dist/web` (sirve en cualquier alojamiento, no necesita servido
 npm --prefix web run wasm && npm --prefix web run build
 ```
 
-Está en inglés, español, portugués, francés y alemán. Para mostrarla dentro de otra página de la misma web, ponla en un marco con `?embed=1&lang=es&theme=dark`.
+Está en inglés, español, portugués, francés y alemán. La dirección puede cambiar cómo empieza:
+
+| Parámetro | Efecto |
+|---|---|
+| `lang=es` | Idioma: `en`, `es`, `pt`, `fr` o `de` |
+| `to=stl` | Empieza con ese formato de salida elegido |
+| `embed=1` | Para un marco dentro de otra página de la misma web. Admite `theme=dark` o `theme=light` |
+| `view=convert` | Con `embed=1`, solo el conversor: el modelo, sus medidas y los formatos |
+
+Las páginas de maxlens.app, en `dist/site`, con la app en `/app/`. Antes hay que compilar la web:
+
+```bash
+node site/build.mjs
+```
+
+La casa la crea e ilumina un programa, `site/tools/house.py`, que se ejecuta en Blender.
 
 ### Instalar la web como app
 
@@ -90,6 +132,7 @@ Decide el contenido, no la extensión. OBJ, STL y PLY no dicen qué eje es el ve
 - Los 3MF cifrados, o que solo llevan capas o funciones volumétricas, no tienen superficies que mostrar. Los volúmenes negativos no se restan.
 - USDZ no conserva el color de vértice.
 - macOS enseña FBX y GLB con su propia extensión, así que el Finder puede no mostrarlos.
+- OBJ y PLY no dicen en qué unidad están. MaxLens los escribe en metros, y STL y 3MF en milímetros. Si un archivo se abre con otro tamaño, cambia su unidad antes de convertirlo.
 - Un `.max` no declara de forma fiable su unidad. Se supone pulgadas, el valor inicial de 3ds Max, y se puede cambiar.
 - Los `.max` no llevan las texturas dentro: hay que tenerlas junto a la escena o indicar su carpeta.
 
