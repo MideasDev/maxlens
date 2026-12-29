@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 MaxLens contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""house.npz and light.npy (see house.py) to what the page loads.
-<blender's python> site/tools/pack.py <dir>   → house.bin and light.ppm"""
+"""model.npz and light.npy (see camera.py) to what the page loads.
+<blender's python> site/tools/pack.py <dir>   → model.bin and light.ppm"""
 import gzip, sys
 import numpy as np
-D = sys.argv[1]; z = np.load(D + '/house.npz'); off = z['off']; V = []; T = []
+D = sys.argv[1]; z = np.load(D + '/model.npz'); off = z['off']; V = []; T = []
 lo = z['s_pos'].min(0); hi = z['s_pos'].max(0); L = float((hi - lo).max()); base = 0
 for k in 'sg':
     p = np.round((z[k + '_pos'] - lo) / L * 65535).astype(np.int64)
@@ -20,6 +20,6 @@ def planes(a, kind):
     return b''.join(o)
 s = hi - lo; raw = np.array([len(v), t.size, T[0].size, len(off)], np.uint32).tobytes() + (np.array([s[0], s[2], s[1]]) / L).astype(np.float32).tobytes() + (np.stack([off[:, 0], off[:, 2], -off[:, 1]], 1) / L).astype(np.float32).tobytes()
 raw += planes(v[:, 1:4], np.uint16) + planes(v[:, 4:7], np.uint8) + planes(v[:, 7:9], np.uint16) + planes(v[:, :1], np.uint16) + planes(v[:, 9:], np.uint8) + planes(t.reshape(-1, 1), np.uint16)
-b = gzip.compress(raw, 9, mtime=0); open(D + '/house.bin', 'wb').write(b); print('vertices', len(v), 'triangles', len(t), 'parts', len(off), 'bytes', len(b))
+b = gzip.compress(raw, 9, mtime=0); open(D + '/model.bin', 'wb').write(b); print('vertices', len(v), 'triangles', len(t), 'parts', len(off), 'bytes', len(b))
 x = np.maximum(np.load(D + '/light.npy'), 0) * 1.5; y = x @ [.2126, .7152, .0722]; m = (1 + y / 9) / (1 + y); x = x * m[..., None]; x = np.where(x <= .0031308, x * 12.92, 1.055 * np.clip(x, 1e-9, 1) ** (1 / 2.4) - .055)
 i = (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8); open(D + '/light.ppm', 'wb').write(b'P6\n%d %d\n255\n' % (i.shape[1], i.shape[0]) + i.tobytes())

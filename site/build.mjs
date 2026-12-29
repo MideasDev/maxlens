@@ -33,7 +33,7 @@ const legalPage = (l, kind) => LEGAL[l][kind]({ o: Object.fromEntries(Object.ent
 fs.rmSync(out, { recursive: true, force: true })
 fs.mkdirSync(path.join(out, 'assets'), { recursive: true })
 fs.cpSync(app, path.join(out, 'app'), { recursive: true })
-fs.copyFileSync(path.join(here, 'assets/house.glb'), path.join(out, 'house.glb'))
+fs.copyFileSync(path.join(here, 'assets/camera.glb'), path.join(out, 'camera.glb'))
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE.txt'))
 
 /** Copies a file under a name that changes with its contents, so that it can be cached forever. */
@@ -104,12 +104,12 @@ ${Object.keys(LANGS).map(k => `<link rel="alternate" hreflang="${k}" href="${SIT
 </header>
 <main id="main">
 <div class="stage" data-poster>
-  <div class="view"><picture><source srcset="${A['house-tall.webp']}" media="(max-width: 900px)"><img class="poster" src="${A['house-wide.webp']}" width="2000" height="1125" alt="" fetchpriority="high"></picture><canvas id="house" role="img" aria-label="${esc(t.hero.alt)}"></canvas><span class="ring" aria-hidden="true"></span></div>
+  <div class="view"><picture><source srcset="${A['camera-tall.webp']}" media="(max-width: 900px)"><img class="poster" src="${A['camera-wide.webp']}" width="2000" height="1125" alt="" fetchpriority="high"></picture><canvas id="model" role="img" aria-label="${esc(t.hero.alt)}"></canvas><span class="ring" aria-hidden="true"></span></div>
   <section class="chapter hero on">
     <div class="say">
       <h1>${t.hero.h1}</h1>
       <p class="lead">${t.hero.lead}</p>
-      <p class="acts"><a class="btn" href="${go()}">${t.hero.cta}</a><a class="more" href="${go()}&amp;sample=house">${t.hero.more}</a></p>
+      <p class="acts"><a class="btn" href="${go()}">${t.hero.cta}</a><a class="more" href="${go()}&amp;sample=camera">${t.hero.more}</a></p>
       <p class="note">${t.hero.note}</p>
     </div>
     <p class="hint">${t.hero.hint}</p>
@@ -126,7 +126,7 @@ ${Object.keys(LANGS).map(k => `<link rel="alternate" hreflang="${k}" href="${SIT
     </div>
   </section>
   <template id="words">${esc(JSON.stringify({ go: t.pick.go('{a}', '{b}'), uses: t.uses }))}</template>
-  <template id="files">${esc(JSON.stringify({ house: A['house.bin'], light: A['house-light.webp'], small: A['house-light-small.webp'] }))}</template>
+  <template id="files">${esc(JSON.stringify({ model: A['camera.bin'], light: A['camera-light.webp'], small: A['camera-light-small.webp'] }))}</template>
 </div>
 
 <!-- A short list for whoever is already here: the page of each conversion is in ToucanKit. -->

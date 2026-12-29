@@ -16,4 +16,4 @@ Libraries: `flate2`, `image` and their dependencies (MIT or Apache-2.0), `earcut
 
 3ds Max is a trademark of Autodesk, Inc. MaxLens is not affiliated with or endorsed by Autodesk.
 
-The house of the website and of the README pictures is our own: `site/tools/house.py` builds it in Blender.
+The camera of the website and of the README pictures is our own: `site/tools/camera.py` builds it in Blender.

@@ -4,9 +4,9 @@ Mira archivos 3D, míralos por dentro y conviértelos, en el navegador o en el M
 
 ### [Ábrelo en maxlens.app](https://maxlens.app/es/)
 
-[![Una casa en 3D con una lente redonda que deja ver su malla](site/assets/share.jpg)](https://maxlens.app/es/)
+[![Una cámara de fotos en 3D con una lente redonda que deja ver su malla](site/assets/share.jpg)](https://maxlens.app/es/)
 
-No hay que instalar nada ni crear una cuenta. Si no tienes un archivo a mano, [prueba con esta casa](https://maxlens.app/app/?lang=es&sample=house).
+No hay que instalar nada ni crear una cuenta. Si no tienes un archivo a mano, [prueba con esta cámara](https://maxlens.app/app/?lang=es&sample=camera).
 
 - **Convierte** a GLB, FBX, OBJ, USDZ, STL, 3MF y PLY, archivo a archivo o carpetas enteras.
 - **Mira por dentro** con materiales y texturas, en alambre, con un corte por altura para los interiores y con la lista de objetos.
@@ -15,7 +15,7 @@ No hay que instalar nada ni crear una cuenta. Si no tienes un archivo a mano, [p
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/assets/app-es-dark.webp">
-  <img src="site/assets/app-es-light.webp" alt="La casa abierta en MaxLens, con su lista de objetos y los formatos de salida">
+  <img src="site/assets/app-es-light.webp" alt="La cámara abierta en MaxLens, con su lista de objetos y los formatos de salida">
 </picture>
 
 ## Dónde funciona
@@ -37,7 +37,7 @@ Un solo motor en Rust lee y escribe los archivos. La app de Mac lo usa directame
 | `core/` | Motor: lee todos los formatos, reconstruye geometría y materiales, exporta GLB, FBX, OBJ, USDZ, STL, PLY y 3MF |
 | `mac/` | App nativa (SwiftUI y SceneKit), vista previa y miniaturas del Finder |
 | `web/` | Versión web: el motor en WebAssembly, dentro del navegador |
-| `site/` | Las páginas de [maxlens.app](https://maxlens.app), con su casa 3D en vivo |
+| `site/` | Las páginas de [maxlens.app](https://maxlens.app), con su cámara 3D en vivo |
 
 ## Compilar
 
@@ -74,7 +74,7 @@ Las páginas de maxlens.app, en `dist/site`, con la app en `/app/`. Antes hay qu
 node site/build.mjs
 ```
 
-La casa la crea e ilumina un programa, `site/tools/house.py`, que se ejecuta en Blender.
+La cámara la crea e ilumina un programa, `site/tools/camera.py`, que se ejecuta en Blender.
 
 ### Instalar la web como app
 

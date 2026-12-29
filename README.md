@@ -4,9 +4,9 @@ View 3D files, look inside them and convert them, in the browser or on the Mac. 
 
 ### [Open it at maxlens.app](https://maxlens.app)
 
-[![A house in 3D with a round lens over it that shows its wireframe](site/assets/share.jpg)](https://maxlens.app)
+[![A film camera in 3D with a round lens over it that shows its wireframe](site/assets/share.jpg)](https://maxlens.app)
 
-Nothing to install and no account. If you have no file at hand, [try it with this house](https://maxlens.app/app/?sample=house).
+Nothing to install and no account. If you have no file at hand, [try it with this camera](https://maxlens.app/app/?sample=camera).
 
 - **Convert** to GLB, FBX, OBJ, USDZ, STL, 3MF and PLY, one file or whole folders at a time.
 - **Look inside** with materials and textures, wireframe, a height cut for interiors, and an object tree.
@@ -15,7 +15,7 @@ Nothing to install and no account. If you have no file at hand, [try it with thi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/assets/app-en-dark.webp">
-  <img src="site/assets/app-en-light.webp" alt="The house opened in MaxLens, with its list of objects and the export formats">
+  <img src="site/assets/app-en-light.webp" alt="The camera opened in MaxLens, with its list of objects and the export formats">
 </picture>
 
 ## Where it runs
@@ -37,7 +37,7 @@ One engine written in Rust does the reading and exporting. The Mac app links it 
 | `core/` | Readers, geometry and material reconstruction, exporters |
 | `mac/` | Native app (SwiftUI, SceneKit) and the two Finder extensions |
 | `web/` | Browser version, installable and usable offline |
-| `site/` | The pages of [maxlens.app](https://maxlens.app), with their live 3D house |
+| `site/` | The pages of [maxlens.app](https://maxlens.app), with their live 3D camera |
 
 ## Build
 
@@ -78,7 +78,7 @@ Serve it over HTTPS and avoid long caching of `sw.js` and `index.html`.
 node site/build.mjs
 ```
 
-The house is made and lit by a script, `site/tools/house.py`, that runs in Blender.
+The camera is made and lit by a script, `site/tools/camera.py`, that runs in Blender.
 
 **Command line:**
 
