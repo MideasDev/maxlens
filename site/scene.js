@@ -147,7 +147,7 @@ export async function start(canvas, assets, { calm = false, small = false } = {}
   const size = () => { const b = canvas.getBoundingClientRect(); W = Math.max(1, b.width); H = Math.max(1, b.height); r.setPixelRatio(ratio); r.setSize(W, H, false); camera.aspect = W / H; dots.material.uniforms.uSize.value = ratio * (small ? 1.25 : 1.6); draw() }
   const ease = t => 1 - Math.pow(1 - t, 3)
   function draw(t = performance.now()) {
-    const idle = calm ? 0 : Math.sin(t / 4200) * 0.07, wide = Math.min(1, W / H / 1.35)
+    const idle = calm ? 0 : Math.sin(t / 4200) * 0.07, wide = Math.min(1, (W / H / 1.7) ** 1.6)
     const yaw = now.yaw + idle + tilt.x * 0.12, pitch = now.pitch + tilt.y * 0.05, d = now.dist / Math.max(0.52, wide)
     camera.position.set(Math.sin(yaw) * Math.cos(pitch) * d, 1.35 + Math.sin(pitch) * d, Math.cos(yaw) * Math.cos(pitch) * d); camera.lookAt(0, 1.35 + now.explode * 1.5, 0)
     camera.setViewOffset(W, H, -now.x * W, -now.y * H, W, H)
